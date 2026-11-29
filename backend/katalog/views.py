@@ -1,10 +1,13 @@
 from django.db.models import Count, Q
-from rest_framework import filters, status, viewsets
+from rest_framework import filters, mixins, status, viewsets
 from rest_framework.response import Response
+
+from config.api import filter_params
 
 from .models import Author, Book, Category, Copy, Publisher
 from .permissions import IsStaffOrReadOnly, is_staff_user
-from .serializers import AuthorSerializer, BookSerializer, CategorySerializer, PublisherSerializer
+from . import services
+from .serializers import AuthorSerializer, BookSerializer, CategorySerializer, CopySerializer, PublisherSerializer
 
 
 class ProtectedDestroyMixin:
@@ -64,3 +67,21 @@ class BookViewSet(viewsets.ModelViewSet):
         book.is_active = False
         book.save(update_fields=["is_active"])
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class CopyViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.ReadOnlyModelViewSet):
+    """N-1 barkodlu nusha ekleme, N-2 nusha durum takibi (?book=, ?status=, ?search=barkod).
+    Silme yok: hizmet disi birakma N-4 ile servis katmanindan yapilacak."""
+
+    serializer_class = CopySerializer
+    permission_classes = [IsStaffOrReadOnly]
+    filter_backends = [filters.SearchFilter]
+    search_fields = ["barcode"]
+
+    def get_queryset(self):
+        qs = Copy.objects.select_related("book").order_by("barcode")
+        return filter_params(qs, self.request.query_params, Copy.Status, ["book"])
+
+    def perform_create(self, serializer):
+        d = serializer.validated_data
+        serializer.instance = services.nusha_ekle(d["book"], d.get("barcode", ""), d.get("acquired_date"))
