@@ -102,10 +102,8 @@ class Command(BaseCommand):
             (MemberCategory(member_id=int(r["id"]), category_id=cats[c].id) for r in members for c in r["categories"].split("|")),
             ignore_conflicts=True,
         )
-        # BEKLIYOR (Guray): Odunc kayitlari burada yuklenecek. Loan modeli Odunc ve iade modulunde
-        # (odunc uygulamasi, Guray Demirci) tanimlanacak ve henuz depoda yok. Model gelince
-        # ml/data/processed/loans.csv'deki 50.361 kapanmis odunc, ayni nushada tarih cakismasi
-        # olmayacak sekilde nushalara dagitilip Loan tablosuna yazilacak.
+        # shortcut: odunc.Loan modeli (Guray) gelince loans.csv burada yuklenecek. Nusha atamasi hazir:
+        # (book_id, copy_no) -> o kitap icin yukarida olusturulan copy_no. nusha; tarih cakismasi yok.
         self.stdout.write(self.style.SUCCESS(
             f"{len(books)} kitap, {len(authors)} yazar, {len(cats)} kategori, "
             f"{Copy.objects.count()} nusha, {Member.objects.count()} uye yuklendi."

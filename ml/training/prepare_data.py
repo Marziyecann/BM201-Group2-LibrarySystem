@@ -3,10 +3,12 @@
 Kullanim:  python ml/training/prepare_data.py [--today 2026-11-29]
 Girdi:     ml/data/goodbooks/{books,ratings,book_tags,tags}.csv
 Cikti:     ml/data/processed/{books,members,loans}.csv  (git'e eklenmez)
+           loans.csv'deki copy_no, kitabin kacinci nushasi oldugunu verir (1'den baslar).
 
 Adimlar: 10 populerlik diliminden esit orneklemle 2000 kitap; bu kitaplarda
 >=10 olumlu (4+) puani olan kullanicilardan 3000 uye; etiketlerden 13 kategori;
-olumlu puanlar -> kapanmis odunc, tarihler her uyenin kendi sirasi korunarak son iki yila yayilir.
+olumlu puanlar -> kapanmis odunc, tarihler her uyenin kendi sirasi korunarak son iki yila yayilir;
+her odunc, ayni nushada tarih cakismasi olmayacak sekilde bir nushaya atanir.
 """
 import argparse
 from datetime import date
@@ -18,7 +20,7 @@ import pandas as pd
 SEED = 42
 N_BOOKS, N_MEMBERS, MIN_POSITIVE = 2000, 3000, 10
 MAX_CATEGORIES, CATEGORY_SHARE, FALLBACK = 3, 0.10, "Genel Kurgu"
-DAYS, MIN_GAP, MAX_ACTIVE = 730, 20, 5  # MAX_ACTIVE = uye basina azami aktif odunc (rapor 10.1)
+DAYS, MIN_GAP, MAX_ACTIVE, LOAN_DAYS = 730, 20, 5, 14  # MAX_ACTIVE = uye basina azami aktif odunc (rapor 10.1)
 DATA = Path(__file__).resolve().parents[1] / "data"
 
 
@@ -70,10 +72,42 @@ def max_active(loans):
     return loans.groupby("member_id").apply(peak, include_groups=False).max()
 
 
+def assign_copies(loans):
+    """Her kitabin odunc'lerini tarih sirasiyla, o gun bos olan en kucuk numarali nushaya verir (1'den baslar).
+    Aralik grafiginde bu acgozlu atama en iyidir: kullanilan nusha sayisi = kitapta ayni anda acik en fazla odunc.
+    Iade gunu nusha bos sayilir (max_active ile ayni kural)."""
+    copy_no = np.zeros(len(loans), dtype=int)
+    for _, g in loans.sort_values(["loan_date", "return_date"]).groupby("book_id"):
+        busy_until = []  # busy_until[c] = c. nushanin son odunc'unun iade tarihi
+        for pos, start, end in zip(g.index, g.loan_date, g.return_date):
+            c = next((c for c, t in enumerate(busy_until) if t <= start), len(busy_until))
+            busy_until[c:c + 1] = [end]
+            copy_no[pos] = c + 1
+    return copy_no
+
+
 def copies_by_popularity(loan_counts):
     """En cok odunc alinan %20'ye 3, sonraki %30'a 2, kalanlara 1 nusha."""
     pct = loan_counts.rank(method="first", ascending=False, pct=True)
     return np.select([pct <= 0.2, pct <= 0.5], [3, 2], 1)
+
+
+def validate(out_books, members, loans, first_loan, start):
+    """Dosyalar yazilmadan once cagrilir; kural ihlalinde hicbir cikti uretilmez."""
+    by_date = loans.sort_values("loan_date")
+    next_on_copy = by_date.groupby(["book_id", "copy_no"]).loan_date.shift(-1)  # ayni nushanin sonraki odunc'u
+    checks = {
+        "kitap/uye sayisi beklenenden farkli": len(out_books) == N_BOOKS and len(members) == N_MEMBERS,
+        "seed gecmisi azami aktif odunc kuralini ihlal ediyor": max_active(loans) <= MAX_ACTIVE,
+        "uyenin odunc sirasi bozuldu": loans.groupby("member_id").loan_date.is_monotonic_increasing.all(),
+        "ayni nushada tarihleri cakisan odunc var": (next_on_copy.isna() | (next_on_copy >= by_date.return_date)).all(),
+        "nusha numarasi kitabin nusha sayisini asiyor": (loans.copy_no <= loans.book_id.map(out_books.copies)).all(),
+        "kitap ilk odunc'ten sonra eklenmis": (pd.to_datetime(out_books.created_at)
+                                               < first_loan.reindex(out_books.index).fillna(start)).all(),
+    }
+    failed = [msg for msg, ok in checks.items() if not ok]
+    if failed:
+        raise SystemExit("prepare_data: " + "; ".join(failed))
 
 
 def main(today):
@@ -99,8 +133,9 @@ def main(today):
     loans = loans.rename(columns={"user_id": "member_id"})[["member_id", "book_id"]].reset_index(drop=True)
     loans["loan_date"] = start + pd.to_timedelta(spread_offsets(loans.member_id, rng), unit="D")
     # Kapanmis odunc: 14 gunluk surede iade (seed gecikme cezasi uretmez).
-    returned = loans.loan_date + pd.to_timedelta(rng.integers(1, 15, len(loans)), unit="D")
+    returned = loans.loan_date + pd.to_timedelta(rng.integers(1, LOAN_DAYS + 1, len(loans)), unit="D")
     loans["return_date"] = returned.clip(upper=end)
+    loans["copy_no"] = assign_copies(loans)
 
     out_books = books.set_index("book_id").loc[book_ids, ["title", "original_title", "authors", "original_publication_year", "isbn"]]
     loan_counts = loans.groupby("book_id").size().reindex(book_ids, fill_value=0)
@@ -109,7 +144,9 @@ def main(today):
     out_books["isbn"] = out_books.isbn.fillna("").astype(str).str.zfill(10).where(out_books.isbn.notna(), "")
     out_books["categories"] = book_categories(book_ids, books, book_tags, tags, mapping)
     out_books["loan_count"] = loan_counts
-    out_books["copies"] = copies_by_popularity(loan_counts)
+    # Populerlik kurali yetmezse nusha sayisi, ayni anda acik odunc'leri karsilayacak kadar artirilir.
+    copies_needed = loans.groupby("book_id").copy_no.max().reindex(book_ids, fill_value=0)
+    out_books["copies"] = np.maximum(copies_by_popularity(loan_counts), copies_needed)
     # Eklenme tarihi ilk odunc'ten 1-60 gun once; hic odunc yoksa baslangictan once (yeni gelenlerde gorunmez).
     out_books["created_at"] = (first_loan.fillna(start) - pd.to_timedelta(rng.integers(1, 61, len(book_ids)), unit="D")).dt.date
     out_books = out_books.drop(columns="original_publication_year").rename_axis("id").sort_values("loan_count", ascending=False)
@@ -122,16 +159,13 @@ def main(today):
     members = top3.groupby("member_id").category.agg("|".join).rename("categories").reset_index().rename(columns={"member_id": "id"})
     members["first_loan"] = members.id.map(loans.groupby("member_id").loan_date.min()).dt.date
 
+    validate(out_books, members, loans, first_loan, start)
     proc = DATA / "processed"
     proc.mkdir(exist_ok=True)
     out_books.to_csv(proc / "books.csv")
     members.to_csv(proc / "members.csv", index=False)
     loans.assign(loan_date=loans.loan_date.dt.date, return_date=loans.return_date.dt.date).to_csv(proc / "loans.csv", index=False)
 
-    assert len(out_books) == N_BOOKS and len(members) == N_MEMBERS
-    assert max_active(loans) <= MAX_ACTIVE, "seed gecmisi azami aktif odunc kuralini ihlal ediyor"
-    assert (loans.groupby("member_id").loan_date.is_monotonic_increasing).all(), "uyenin odunc sirasi bozuldu"
-    assert (pd.to_datetime(out_books.created_at) < first_loan.reindex(out_books.index).fillna(start)).all()
     print(f"kitap={len(out_books)} uye={len(members)} odunc={len(loans)} nusha={out_books.copies.sum()}")
     print("kategori dagilimi:\n" + cat_of.value_counts().to_string())
 
