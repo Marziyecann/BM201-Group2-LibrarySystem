@@ -1,5 +1,4 @@
 import pytest
-from django.contrib.auth.models import Group, User
 from rest_framework.test import APIClient
 
 from katalog.models import Author, Book, Copy, Publisher
@@ -8,13 +7,9 @@ pytestmark = pytest.mark.django_db
 URL = "/api/katalog/books/"
 
 
-def client_for(group=None):
-    user = User.objects.create_user(f"u_{group or 'uye'}", password="x")
-    if group:
-        user.groups.add(Group.objects.get_or_create(name=group)[0])
-    c = APIClient()
-    c.force_authenticate(user)
-    return c
+@pytest.fixture
+def client_for(api_client):
+    return api_client
 
 
 @pytest.fixture
@@ -31,7 +26,7 @@ def test_anonymous_rejected():
     assert APIClient().get(URL).status_code == 403
 
 
-def test_member_can_read_but_not_write(book):
+def test_member_can_read_but_not_write(book, client_for):
     c = client_for()
     r = c.get(URL)
     assert r.status_code == 200 and r.data["results"][0]["available_copies"] == 1
@@ -39,7 +34,7 @@ def test_member_can_read_but_not_write(book):
     assert c.delete(f"{URL}{book.id}/").status_code == 403
 
 
-def test_librarian_creates_book_with_validation():
+def test_librarian_creates_book_with_validation(client_for):
     c = client_for("Kütüphaneci")
     a = Author.objects.create(name="Sabahattin Ali")
     p = Publisher.objects.create(name="YKY")
@@ -51,13 +46,13 @@ def test_librarian_creates_book_with_validation():
 
 
 @pytest.mark.parametrize("q", ["eighty", "bin dokuz", "orwell", "0451524934"])
-def test_search_by_title_turkish_title_author_isbn(book, q):
+def test_search_by_title_turkish_title_author_isbn(book, q, client_for):
     Book.objects.create(title="Other")
     r = client_for().get(URL, {"search": q})
     assert [b["id"] for b in r.data["results"]] == [book.id]
 
 
-def test_delete_deactivates_and_hides_from_members(book):
+def test_delete_deactivates_and_hides_from_members(book, client_for):
     staff = client_for("Admin")
     assert staff.delete(f"{URL}{book.id}/").status_code == 204
     book.refresh_from_db()
@@ -66,7 +61,7 @@ def test_delete_deactivates_and_hides_from_members(book):
     assert staff.get(URL, {"include_inactive": 1}).data["count"] == 1
 
 
-def test_author_with_books_cannot_be_deleted(book):
+def test_author_with_books_cannot_be_deleted(book, client_for):
     c = client_for("Admin")
     author = book.authors.get()
     assert c.delete(f"/api/katalog/authors/{author.id}/").status_code == 400
