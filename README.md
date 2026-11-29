@@ -28,9 +28,11 @@ cd ../../..
 python ml/training/prepare_data.py        # ml/data/processed/ üretir (sabit seed: aynı çıktı)
 cd backend
 python manage.py migrate
-python manage.py seed_demo                # 2000 kitap, 3400 nüsha, 3000 üye
+python manage.py seed_demo                # 2000 kitap, 3400 nüsha, 3000 üye, 50.361 ödünç
 python manage.py runserver
 ```
+
+Seed ödünçleri (`loans.csv`) kitap bazındadır; `odunc/seed.py` her ödünce, aynı nüshada tarih aralıkları çakışmayacak şekilde bir nüsha atar. Bir kitabın bütün nüshaları doluysa en erken dönecek ödüncün iade tarihi öne çekilir (ödünç tarihleri ve sırası değişmez). Komut sonunda kaç iade tarihinin öne çekildiğini yazar.
 
 ## Test
 

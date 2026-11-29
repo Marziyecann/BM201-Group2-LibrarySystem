@@ -14,6 +14,8 @@ from django.utils import timezone
 from faker import Faker
 
 from katalog.models import Author, Book, Category, Copy
+from odunc.models import Loan
+from odunc.seed import load_seed_loans
 from uyelik.models import Member
 
 DEFAULT_DATA = Path(__file__).resolve().parents[4] / "ml" / "data"
@@ -30,7 +32,7 @@ def aware(day):
 
 
 class Command(BaseCommand):
-    help = "Kitap, yazar, kategori, nusha ve uye seed verisini yukler."
+    help = "Kitap, yazar, kategori, nusha, uye ve odunc seed verisini yukler."
 
     def add_arguments(self, parser):
         parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA)
@@ -39,11 +41,13 @@ class Command(BaseCommand):
     @transaction.atomic
     def handle(self, data_dir, reset, **opts):
         processed = data_dir / "processed"
-        if not (processed / "books.csv").exists():
-            raise CommandError(f"{processed}/books.csv yok. Once ml/training/prepare_data.py calistirin.")
+        missing = [n for n in ("books.csv", "members.csv", "loans.csv") if not (processed / n).exists()]
+        if missing:
+            raise CommandError(f"{processed} icinde {', '.join(missing)} yok. Once ml/training/prepare_data.py calistirin.")
         if Book.objects.exists():
             if not reset:
                 raise CommandError("Veritabaninda kitap var. Yeniden yuklemek icin --reset kullanin.")
+            Loan.objects.all().delete()  # odunc nushaya ve uyeye PROTECT ile bagli, once o silinir
             Copy.objects.all().delete()
             Member.objects.filter(user__isnull=True).delete()  # giris hesabi olan uyelere dokunma
             Book.objects.all().delete()
@@ -102,12 +106,10 @@ class Command(BaseCommand):
             (MemberCategory(member_id=int(r["id"]), category_id=cats[c].id) for r in members for c in r["categories"].split("|")),
             ignore_conflicts=True,
         )
-        # BEKLIYOR (Guray): Odunc kayitlari burada yuklenecek. Loan modeli Odunc ve iade modulunde
-        # (odunc uygulamasi, Guray Demirci) tanimlanacak ve henuz depoda yok. Model gelince
-        # ml/data/processed/loans.csv'deki 50.361 kapanmis odunc, ayni nushada tarih cakismasi
-        # olmayacak sekilde nushalara dagitilip Loan tablosuna yazilacak.
+        # Oduncler nushalara cakismasiz dagitilarak kapanmis (Iade edildi) kayit olarak yazilir (7.1 adim 6).
+        loans = load_seed_loans(processed / "loans.csv")
         self.stdout.write(self.style.SUCCESS(
             f"{len(books)} kitap, {len(authors)} yazar, {len(cats)} kategori, "
-            f"{Copy.objects.count()} nusha, {Member.objects.count()} uye yuklendi."
+            f"{Copy.objects.count()} nusha, {Member.objects.count()} uye, {loans.total} odunc yuklendi "
+            f"({loans.shortened} oduncun iade tarihi nusha cakismasini onlemek icin one cekildi)."
         ))
-        self.stdout.write(self.style.WARNING("Odunc kayitlari yuklenmedi: Loan modeli (Guray) bekleniyor."))

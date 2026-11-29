@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     'katalog',
     'uyelik',
     'rezervasyon',
+    'odunc',
 ]
 
 MIDDLEWARE = [
