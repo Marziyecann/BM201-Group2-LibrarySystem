@@ -6,7 +6,7 @@ Cikti:     ml/data/processed/{books,members,loans}.csv  (git'e eklenmez)
 
 Adimlar: 10 populerlik diliminden esit orneklemle 2000 kitap; bu kitaplarda
 >=10 olumlu (4+) puani olan kullanicilardan 3000 uye; etiketlerden 13 kategori;
-olumlu puanlar -> kapanmis odunc, tarihler son iki yila dosya sirasiyla yayilir.
+olumlu puanlar -> kapanmis odunc, tarihler her uyenin kendi sirasi korunarak son iki yila yayilir.
 """
 import argparse
 from datetime import date
@@ -18,6 +18,7 @@ import pandas as pd
 SEED = 42
 N_BOOKS, N_MEMBERS, MIN_POSITIVE = 2000, 3000, 10
 MAX_CATEGORIES, CATEGORY_SHARE, FALLBACK = 3, 0.10, "Genel Kurgu"
+DAYS, MIN_GAP, MAX_ACTIVE = 730, 20, 5  # MAX_ACTIVE = uye basina azami aktif odunc (rapor 10.1)
 DATA = Path(__file__).resolve().parents[1] / "data"
 
 
@@ -49,6 +50,26 @@ def book_categories(book_ids, books, book_tags, tags, mapping):
     return cats.reindex(book_ids, fill_value=FALLBACK)
 
 
+def spread_offsets(member_ids, rng):
+    """Her uyenin k odunc'u icin [s, DAYS-1] araliginda sirali gun ofsetleri. s uyeye ozgu rastgele
+    baslangictir (uyelik tarihleri dagilsin); araliklar en az ~MIN_GAP/2 gun oldugundan 14 gunluk
+    odunc'ler en fazla ikisi ust uste biner."""
+    g = member_ids.groupby(member_ids)
+    i, k = g.cumcount().to_numpy(), g.transform("size").to_numpy()
+    s_max = np.maximum(0, (DAYS - 1) - MIN_GAP * k)
+    member_start = pd.Series(rng.integers(0, s_max + 1), index=member_ids.index).groupby(member_ids).transform("first").to_numpy()
+    span = (DAYS - 1) - member_start
+    return (member_start + np.floor((i + rng.uniform(0, 0.5, len(i))) * span / k)).astype(int)
+
+
+def max_active(loans):
+    """Bir uyede ayni anda acik en fazla odunc sayisi (odunc gunu dahil, iade gunu haric)."""
+    def peak(g):
+        starts, ends = np.sort(g.loan_date.to_numpy()), np.sort(g.return_date.to_numpy())
+        return int((np.arange(1, len(starts) + 1) - np.searchsorted(ends, starts, side="right")).max())
+    return loans.groupby("member_id").apply(peak, include_groups=False).max()
+
+
 def copies_by_popularity(loan_counts):
     """En cok odunc alinan %20'ye 3, sonraki %30'a 2, kalanlara 1 nusha."""
     pct = loan_counts.rank(method="first", ascending=False, pct=True)
@@ -70,15 +91,13 @@ def main(today):
     member_ids = select_members(positive)
     loans = positive[positive.user_id.isin(member_ids)].sort_values("order")
 
-    # Tarihler: sira korunarak [bugun-730, bugun-1] araligina dogrusal yayilir.
+    # Tarihler: her uyenin odunc'leri kendi sirasi korunarak, uyeye ozgu bir baslangictan bugune yayilir.
+    # Dosya sirasina gore genel yayma, bir uyenin art arda duran puanlarini ayni gune yigiyordu (tek gunde 40 kitap).
     rng = np.random.default_rng(SEED)
     end = pd.Timestamp(today)
-    start = end - pd.Timedelta(days=730)
-    loans = pd.DataFrame({
-        "member_id": loans.user_id.values,
-        "book_id": loans.book_id.values,
-        "loan_date": start + pd.to_timedelta(np.linspace(0, 729, len(loans)).astype(int), unit="D"),
-    })
+    start = end - pd.Timedelta(days=DAYS)
+    loans = loans.rename(columns={"user_id": "member_id"})[["member_id", "book_id"]].reset_index(drop=True)
+    loans["loan_date"] = start + pd.to_timedelta(spread_offsets(loans.member_id, rng), unit="D")
     # Kapanmis odunc: 14 gunluk surede iade (seed gecikme cezasi uretmez).
     returned = loans.loan_date + pd.to_timedelta(rng.integers(1, 15, len(loans)), unit="D")
     loans["return_date"] = returned.clip(upper=end)
@@ -110,6 +129,8 @@ def main(today):
     loans.assign(loan_date=loans.loan_date.dt.date, return_date=loans.return_date.dt.date).to_csv(proc / "loans.csv", index=False)
 
     assert len(out_books) == N_BOOKS and len(members) == N_MEMBERS
+    assert max_active(loans) <= MAX_ACTIVE, "seed gecmisi azami aktif odunc kuralini ihlal ediyor"
+    assert (loans.groupby("member_id").loan_date.is_monotonic_increasing).all(), "uyenin odunc sirasi bozuldu"
     assert (pd.to_datetime(out_books.created_at) < first_loan.reindex(out_books.index).fillna(start)).all()
     print(f"kitap={len(out_books)} uye={len(members)} odunc={len(loans)} nusha={out_books.copies.sum()}")
     print("kategori dagilimi:\n" + cat_of.value_counts().to_string())
