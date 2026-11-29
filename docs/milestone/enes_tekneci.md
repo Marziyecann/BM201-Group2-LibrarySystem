@@ -55,7 +55,12 @@ Kategori dağılımı (bir kitap en fazla 3 kategoride olabilir):
 - Veritabanında kitap varsa komut durur; `--reset` ile yeniden yüklenir. Yükleme tek transaction içinde yapılır ve yaklaşık 1 saniye sürer.
 
 ### 1.5 Türkçe başlıklar (7.2)
-Alt kümede en çok ödünç alınan 50 kitabın Türkçe başlıkları `ml/data/turkish_titles.csv` dosyasına girildi ve seed sırasında `turkish_title` alanına yazılıyor. Örneğin "uçurtma" araması The Kite Runner'ı buluyor.
+Alt kümede en çok ödünç alınan kitapların Türkçe başlıkları `ml/data/turkish_titles.csv` dosyasına girildi ve seed sırasında `turkish_title` alanına yazılıyor. Örneğin "uçurtma" araması The Kite Runner'ı buluyor.
+
+Emin olunmayan 13 başlık yayınevi ve kitapçı sitelerinden (Kitapyurdu, İş Kültür, YKY, 1000Kitap) tek tek kontrol edildi:
+- 9 başlık düzeltildi. Örnekler: The Curious Incident of the Dog in the Night-Time → *Süper İyi Günler*, Holes → *Çukurlar*, Into Thin Air → *Everest Günlüğü*.
+- A Light in the Attic ve A Walk in the Woods kitaplarının Türkçe baskısı bulunamadı. Bu iki kitap listeden çıkarıldı. Yerlerine sıradaki iki kitap eklendi: *Marley ve Ben* ve *Vakıf*.
+- Sonuçta 50 kitabın Türkçe başlığı doğrulanmış olarak girildi.
 
 ### 1.6 Asistan verisi (ML-5 hazırlığı)
 - 7 niyet tanımlandı: kitap arama, müsaitlik, öneri, ödünç durumu, ceza sorgulama, kurallar, kapsam dışı. Her niyetin yönlendireceği sayfa ve kullandığı slotlar `ml/assistant/intents.md` dosyasında.
@@ -65,16 +70,19 @@ Alt kümede en çok ödünç alınan 50 kitabın Türkçe başlıkları `ml/data
 
 ## 2. Olumsuz sonuçlar ve sorunlar
 
-1. **Kategori eşiği ilk denemede işe yaramadı.** Raporda yazan kural ("kitabın en çok kullanılan etiketinin %10'u") uygulandığında en çok kullanılan etiket neredeyse her kitapta `to-read` çıktı. Bu yüzden eşik çok yükseldi ve 2.000 kitabın 886'sında Genel Kurgu kategorisi oluştu. Eşik, raf etiketleri (to-read, favorites vb.) hariç tutularak "en çok kullanılan tür etiketi"ne göre hesaplanacak şekilde değiştirildi. Bu değişiklikten sonra yalnızca 7 kitap sadece Genel Kurgu'da kaldı.
+1. **Öneri raporundaki kategori kuralı çalışmadı ve değiştirildi.** Raporun 7.1. bölümündeki kurala göre bir kitap, bir kategorinin etiketleri kitabın *en çok kullanılan etiketinin* en az %10'u kadar kullanılmışsa o kategoriye atanıyordu. Ancak goodbooks-10k'daki etiketler kullanıcıların raf adlarıdır ve neredeyse her kitapta en çok kullanılan etiket `to-read` (okunacak) çıkıyor. Bu sayı çok büyük olduğu için tür etiketleri eşiği geçemiyor ve kitap Genel Kurgu'ya düşüyor.
+   - Örnek: *Band of Brothers* bir savaş tarihi kitabıdır. `to-read` etiketi 42.984 kez, `history` 1.870 kez, `non-fiction` 1.020 kez kullanılmış. Eşik 4.298 olunca Kurgu Dışı (3.395) ve Tarihi Kurgu (1.203) eşiği geçemedi, kitap Genel Kurgu oldu.
+   - Sonuç: 2.000 kitabın 886'sında (%44) Genel Kurgu kategorisi oluştu. Bu, tür tercihine göre öneriyi (ML-3) ve "yeni gelenler" listesini (ML-4) bozacaktı.
+   - Çözüm: `to-read`, `favorites`, `owned` gibi raf etiketleri eşik hesabına katılmadı. Eşik yalnızca tür etiketlerinin en çok kullanılanına göre hesaplanıyor. Kuralın geri kalanı aynı kaldı: %10 eşiği, en fazla 3 kategori ve hiç eşleşme yoksa Genel Kurgu.
+   - Yeni kuralla *Band of Brothers* Kurgu Dışı ve Tarihi Kurgu kategorilerine atandı. Yalnızca Genel Kurgu'da kalan kitap sayısı 7'ye düştü.
+   - Final raporunda 7.1. bölümdeki tanım "en çok kullanılan tür etiketi" olarak güncellenmelidir.
 2. **Şiir (28) ve Çizgi Roman (77) kategorileri küçük kaldı.** Bu kategorilerde öneri yapmak ve tür tercihine göre öneri (ML-3) vermek zor olabilir.
-3. **Ödünç kayıtları veritabanına henüz yüklenmedi.** Loan modeli Ödünç modülünün (Güray) parçası ve henüz depoda yok. `loans.csv` hazır. Model eklendiğinde, ödünçlerin aynı nüshada tarih çakışması olmayacak şekilde dağıtılması gerekiyor. Bu adım da henüz yazılmadı.
-4. **Raporda örnek verilen "1984" kitabı alt kümeye düşmedi.** Kitaplar katmanlı rastgele örneklemeyle seçildiği için 1984 (goodbooks id 13) alt kümede yok. Alt kümede yalnızca "Animal Farm / 1984" birleşik baskısı var. Asistan demosunda alt kümedeki bir kitap kullanılmalı ya da 1984 seed'e elle eklenmeli. Ekip kararı gerekiyor.
-5. **50 Türkçe başlığın 13'ü kontrol edilmeli.** Bu başlıkların yayınlanmış Türkçe çevirilerinin adından emin değilim. Dosyada `kontrol_edilmeli=evet` olarak işaretli.
-6. **Türkçe büyük/küçük harf araması eksik.** SQLite büyük/küçük harf duyarsız aramayı yalnızca ASCII karakterlerde yapıyor. "Uçurtma" ve "uçurtma" bulunuyor ama "UÇURTMA" bulunmuyor. Demo için yeterli, ileride normalize edilmiş bir arama alanı eklenebilir.
-7. **Yetki sınıfı geçici.** Rol bazlı yetki (K-2, Güray) henüz yok. Katalogda grup adına bakan basit bir yetki sınıfı kullanıldı. K-2 gelince onunla değiştirilecek.
-8. **Katalog arayüzü (React) yapılmadı.** React iskeleti henüz depoda olmadığı için katalog ekranları 3. haftaya kaldı. Backend API hazır.
-9. **Hizmet dışı bırakma audit log'a yazılmıyor.** Audit log modülü (Y, Marziye) gelince bağlanacak.
-10. **Planlanan sıra tutmadı.** İlk hafta için planlanan ortak iskelet depoda yoktu. Katalog ve seed işleri bu yüzden gecikti ve iskeleti ben kurmak zorunda kaldım.
+3. **Ödünç kayıtları veritabanına henüz yüklenmedi.** Loan modeli Ödünç ve iade modülünün (Güray Demirci) parçası ve henüz depoda yok. Veri tarafı hazır: `loans.csv` dosyasında 50.361 kapanmış ödünç var. Seed komutu bu adımda Güray'ın modelini beklediğini hem kodda hem çıktısında belirtiyor. Model gelince ödünçler, aynı nüshada tarih çakışması olmayacak şekilde nüshalara dağıtılıp yüklenecek.
+4. **Türkçe büyük/küçük harf araması eksik.** SQLite büyük/küçük harf duyarsız aramayı yalnızca ASCII karakterlerde yapıyor. "Uçurtma" ve "uçurtma" bulunuyor ama "UÇURTMA" bulunmuyor. Demo için yeterli, ileride normalize edilmiş bir arama alanı eklenebilir.
+5. **Yetki sınıfı geçici.** Rol bazlı yetki (K-2, Güray) henüz yok. Katalogda grup adına bakan basit bir yetki sınıfı kullanıldı. K-2 gelince onunla değiştirilecek.
+6. **Katalog arayüzü (React) yapılmadı.** React iskeleti henüz depoda olmadığı için katalog ekranları 3. haftaya kaldı. Backend API hazır.
+7. **Hizmet dışı bırakma audit log'a yazılmıyor.** Audit log modülü (Y, Marziye) gelince bağlanacak.
+8. **Planlanan sıra tutmadı.** İlk hafta için planlanan ortak iskelet depoda yoktu. Katalog ve seed işleri bu yüzden gecikti ve iskeleti ben kurmak zorunda kaldım.
 
 ## 3. Sonraki adımlar (3. hafta)
 - Asistan: şablonlardan yaklaşık 2.000 eğitim cümlesi üretmek, diğer üç üyenin test cümlelerini toplamak, TF-IDF + Lojistik Regresyon ve BERTurk modellerini eğitmek, güven eşiğini seçmek, ONNX'e aktarmak (ML-5).
