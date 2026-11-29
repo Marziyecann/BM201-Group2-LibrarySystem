@@ -77,7 +77,7 @@ Emin olunmayan 13 başlık yayınevi ve kitapçı sitelerinden (Kitapyurdu, İş
    - Yeni kuralla *Band of Brothers* Kurgu Dışı ve Tarihi Kurgu kategorilerine atandı. Yalnızca Genel Kurgu'da kalan kitap sayısı 7'ye düştü.
    - Final raporunda 7.1. bölümdeki tanım "en çok kullanılan tür etiketi" olarak güncellenmelidir.
 2. **Şiir (28) ve Çizgi Roman (77) kategorileri küçük kaldı.** Bu kategorilerde öneri yapmak ve tür tercihine göre öneri (ML-3) vermek zor olabilir.
-3. **Ödünç kayıtları veritabanına henüz yüklenmedi.** Loan modeli Ödünç ve iade modülünün (Güray Demirci) parçası ve henüz depoda yok. Veri tarafı hazır: `loans.csv` dosyasında 50.361 kapanmış ödünç var ve her ödünç bir nüshaya atanmış durumda (`copy_no`). Aynı nüshada tarih çakışması yok; `prepare_data.py` bunu dosyaları yazmadan önce kontrol ediyor. Seed komutu bu adımda Güray'ın modelini beklediğini hem kodda hem çıktısında belirtiyor. Model gelince ödünçler doğrudan yüklenecek.
+3. **Ödünç kayıtları başta yüklenemiyordu (çözüldü).** Loan modeli Ödünç ve iade modülünün (Güray Demirci) parçasıydı ve depoda yoktu. Veri tarafı önceden hazırlanmıştı: `loans.csv` dosyasında 50.361 kapanmış ödünç var ve aynı nüshada tarih çakışması yok. Güray'ın Loan modeli ve seed yükleyicisi (PR #5) main'e alındıktan sonra seed komutu 50.361 ödüncün hepsini yüklüyor; nüsha sayıları yeterli olduğu için hiçbir ödüncün iade tarihi değiştirilmiyor.
 4. **Türkçe büyük/küçük harf araması eksik.** SQLite büyük/küçük harf duyarsız aramayı yalnızca ASCII karakterlerde yapıyor. "Uçurtma" ve "uçurtma" bulunuyor ama "UÇURTMA" bulunmuyor. Demo için yeterli, ileride normalize edilmiş bir arama alanı eklenebilir.
 5. **Yetki sınıfı geçici.** Rol bazlı yetki (K-2, Güray) henüz yok. Katalogda grup adına bakan basit bir yetki sınıfı kullanıldı. K-2 gelince onunla değiştirilecek.
 6. **Katalog arayüzü (React) yapılmadı.** React iskeleti henüz depoda olmadığı için katalog ekranları 3. haftaya kaldı. Backend API hazır.
@@ -89,5 +89,4 @@ Emin olunmayan 13 başlık yayınevi ve kitapçı sitelerinden (Kitapyurdu, İş
 ## 3. Sonraki adımlar (3. hafta)
 - Asistan: şablonlardan yaklaşık 2.000 eğitim cümlesi üretmek, diğer üç üyenin test cümlelerini toplamak, TF-IDF + Lojistik Regresyon ve BERTurk modellerini eğitmek, güven eşiğini seçmek, ONNX'e aktarmak (ML-5).
 - Model durumu paneli (ML-6) ve KT-4 kategori yönetimi.
-- Loan modeli gelince ödünçlerin seed'e eklenmesi.
 - Katalog React ekranları.
