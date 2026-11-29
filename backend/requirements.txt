@@ -3,3 +3,7 @@ djangorestframework>=3.15,<4
 pytest>=8
 pytest-django>=4.9
 Faker>=30
+# Oneri modelleri (ALS, item-kNN) uygulamada gece yeniden egitilir (7.5)
+numpy>=2
+scipy>=1.13
+pandas>=2.2
