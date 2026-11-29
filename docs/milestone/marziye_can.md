@@ -15,7 +15,7 @@ Tarih: 29.11.2026 · Dal: `feature/marziye-nusha-rezervasyon` · PR #3 (main'e a
 | N-3, N-4, R-3, R-4, RP-1–3, Y-1, Y-2 | P2 | 3 | Planlandığı gibi başlanmadı |
 | RP-4, RP-5, Y-3 | P3 | 4 | Planlandığı gibi başlanmadı |
 
-- 2. hafta hedefi olan 4 P1 özelliğin 4'ü de backend tarafında yazıldı. 21 yeni test yazıldı ve projedeki 31 testin hepsi geçiyor.
+- İkinci haftanın hedefi olan 4 P1 özelliğin dördü de backend tarafında yazıldı. 21 yeni test yazıldı ve projedeki 31 testin hepsi geçiyor.
 - Eksikler: arayüz yok, R-2 henüz iade akışına bağlı değil, bildirim yok. Ayrıntılar Bölüm 2'de.
 
 ## 1. Tamamlananlar
