@@ -15,7 +15,7 @@ def data_dir(tmp_path):
         '24,Harry Potter and the Goblet of Fire,x,"J.K. Rowling, Mary GrandPré",0439139600,2000.0,Fantastik|Çocuk,835,3,2024-11-18\n'
         "7,Poems,,Anon,,,Şiir,0,1,2024-01-01\n", encoding="utf-8")
     (tmp_path / "processed" / "members.csv").write_text("id,categories,first_loan\n5,Fantastik,2025-01-02\n", encoding="utf-8")
-    (tmp_path / "turkish_titles.csv").write_text("id,turkish_title,kontrol_edilmeli\n24,Harry Potter ve Ateş Kadehi,\n", encoding="utf-8")
+    (tmp_path / "turkish_titles.csv").write_text("id,turkish_title\n24,Harry Potter ve Ateş Kadehi\n", encoding="utf-8")
     return tmp_path
 
 
