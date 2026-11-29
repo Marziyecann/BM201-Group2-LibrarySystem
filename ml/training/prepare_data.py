@@ -20,7 +20,7 @@ import pandas as pd
 SEED = 42
 N_BOOKS, N_MEMBERS, MIN_POSITIVE = 2000, 3000, 10
 MAX_CATEGORIES, CATEGORY_SHARE, FALLBACK = 3, 0.10, "Genel Kurgu"
-DAYS, MIN_GAP, MAX_ACTIVE, LOAN_DAYS = 730, 20, 5, 14  # MAX_ACTIVE = uye basina azami aktif odunc (rapor 10.1)
+DAYS, MIN_GAP, LOAN_DAYS = 730, 20, 14
 DATA = Path(__file__).resolve().parents[1] / "data"
 
 
@@ -53,29 +53,20 @@ def book_categories(book_ids, books, book_tags, tags, mapping):
 
 
 def spread_offsets(member_ids, rng):
-    """Her uyenin k odunc'u icin [s, DAYS-1] araliginda sirali gun ofsetleri. s uyeye ozgu rastgele
-    baslangictir (uyelik tarihleri dagilsin); araliklar en az ~MIN_GAP/2 gun oldugundan 14 gunluk
-    odunc'ler en fazla ikisi ust uste biner."""
-    g = member_ids.groupby(member_ids)
-    i, k = g.cumcount().to_numpy(), g.transform("size").to_numpy()
-    s_max = np.maximum(0, (DAYS - 1) - MIN_GAP * k)
-    member_start = pd.Series(rng.integers(0, s_max + 1), index=member_ids.index).groupby(member_ids).transform("first").to_numpy()
-    span = (DAYS - 1) - member_start
-    return (member_start + np.floor((i + rng.uniform(0, 0.5, len(i))) * span / k)).astype(int)
-
-
-def max_active(loans):
-    """Bir uyede ayni anda acik en fazla odunc sayisi (odunc gunu dahil, iade gunu haric)."""
-    def peak(g):
-        starts, ends = np.sort(g.loan_date.to_numpy()), np.sort(g.return_date.to_numpy())
-        return int((np.arange(1, len(starts) + 1) - np.searchsorted(ends, starts, side="right")).max())
-    return loans.groupby("member_id").apply(peak, include_groups=False).max()
+    """Her uyenin k odunc'u, uyeye ozgu rastgele bir s gununden DAYS-1'e esit araliklarla yayilir.
+    Aralik >= min(MIN_GAP, (DAYS-1)/44) > LOAN_DAYS oldugundan bir uyenin odunc'leri ust uste binmez
+    (en fazla 44 odunc'lu uyede ~16,5 gun); validate bunu dogrular."""
+    k = member_ids.value_counts()
+    start = pd.Series(rng.integers(0, np.maximum(0, (DAYS - 1) - MIN_GAP * k) + 1), index=k.index)
+    s, k = member_ids.map(start), member_ids.map(k)
+    i = member_ids.groupby(member_ids).cumcount()
+    return (s + i * ((DAYS - 1) - s) // k).to_numpy()
 
 
 def assign_copies(loans):
     """Her kitabin odunc'lerini tarih sirasiyla, o gun bos olan en kucuk numarali nushaya verir (1'den baslar).
     Aralik grafiginde bu acgozlu atama en iyidir: kullanilan nusha sayisi = kitapta ayni anda acik en fazla odunc.
-    Iade gunu nusha bos sayilir (max_active ile ayni kural)."""
+    Iade gunu nusha bos sayilir."""
     copy_no = np.zeros(len(loans), dtype=int)
     for _, g in loans.sort_values(["loan_date", "return_date"]).groupby("book_id"):
         busy_until = []  # busy_until[c] = c. nushanin son odunc'unun iade tarihi
@@ -94,13 +85,14 @@ def copies_by_popularity(loan_counts):
 
 def validate(out_books, members, loans, first_loan, start):
     """Dosyalar yazilmadan once cagrilir; kural ihlalinde hicbir cikti uretilmez."""
-    by_date = loans.sort_values("loan_date")
-    next_on_copy = by_date.groupby(["book_id", "copy_no"]).loan_date.shift(-1)  # ayni nushanin sonraki odunc'u
+    def no_overlap(df, keys):  # her grupta sonraki odunc, oncekinin iade gununde ya da sonra baslar
+        nxt = df.groupby(keys).loan_date.shift(-1)
+        return (nxt.isna() | (nxt >= df.return_date)).all()
     checks = {
         "kitap/uye sayisi beklenenden farkli": len(out_books) == N_BOOKS and len(members) == N_MEMBERS,
-        "seed gecmisi azami aktif odunc kuralini ihlal ediyor": max_active(loans) <= MAX_ACTIVE,
-        "uyenin odunc sirasi bozuldu": loans.groupby("member_id").loan_date.is_monotonic_increasing.all(),
-        "ayni nushada tarihleri cakisan odunc var": (next_on_copy.isna() | (next_on_copy >= by_date.return_date)).all(),
+        # Dosya (uye ici) sirasiyla: hem sira korunmus hem en fazla 1 aktif odunc (rapor 10.1: en fazla 5).
+        "uyenin odunc'leri cakisiyor ya da sirasi bozuk": no_overlap(loans, "member_id"),
+        "ayni nushada tarihleri cakisan odunc var": no_overlap(loans.sort_values("loan_date"), ["book_id", "copy_no"]),
         "nusha numarasi kitabin nusha sayisini asiyor": (loans.copy_no <= loans.book_id.map(out_books.copies)).all(),
         "kitap ilk odunc'ten sonra eklenmis": (pd.to_datetime(out_books.created_at)
                                                < first_loan.reindex(out_books.index).fillna(start)).all(),
