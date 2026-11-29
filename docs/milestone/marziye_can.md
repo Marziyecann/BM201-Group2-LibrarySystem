@@ -1,8 +1,22 @@
 # Milestone Raporu – Marziye Can (23118080706)
 
-Tarih: 29.11.2026 · Dal: `feature/marziye-nusha-rezervasyon`
+Tarih: 29.11.2026 · Dal: `feature/marziye-nusha-rezervasyon` · PR #3 (main'e alındı)
 
 Öneri raporundaki iş bölümüne göre sorumluluklarım: Nüsha (N-1–N-4), Rezervasyon (R-1–R-4), Raporlama (RP-1–RP-5) ve Yönetim (Y-1–Y-3). Toplam 16 özellik. Yol haritasına göre 2. hafta sonuna (29 Kasım) kadar bitmesi gerekenler P1 özelliklerim: **N-1, N-2, R-1, R-2**. Raporlama ve Yönetim özelliklerinin tamamı P2/P3'tür ve 3.–4. haftaya planlanmıştır. Aşağıda yapılanlar olumlu ve olumsuz sonuçlarıyla birlikte listelenmiştir.
+
+## Özet
+
+| Özellik | Öncelik | Planlanan hafta | Durum |
+|---|---|---|---|
+| N-1 Barkodlu nüsha ekleme | P1 | 2 | Tamamlandı |
+| N-2 Nüsha durum takibi | P1 | 2 | Tamamlandı |
+| R-1 Rezervasyon yapma | P1 | 2 | Tamamlandı |
+| R-2 Sıra takibi ve iadede nüsha ayırma | P1 | 2 | Servis tamamlandı; iade işlemi (Güray) gelince bağlanacak |
+| N-3, N-4, R-3, R-4, RP-1–3, Y-1, Y-2 | P2 | 3 | Planlandığı gibi başlanmadı |
+| RP-4, RP-5, Y-3 | P3 | 4 | Planlandığı gibi başlanmadı |
+
+- 2. hafta hedefi olan 4 P1 özelliğin 4'ü de backend tarafında yazıldı. 21 yeni test yazıldı ve projedeki 31 testin hepsi geçiyor.
+- Eksikler: arayüz yok, R-2 henüz iade akışına bağlı değil, bildirim yok. Ayrıntılar Bölüm 2'de.
 
 ## 1. Tamamlananlar
 
@@ -56,7 +70,8 @@ Gerçek veriyle de denendi: seed (2.000 kitap, 3.400 nüsha) üzerinde nüsha ek
 6. **Nüsha durum geçmişi tutulmuyor.** N-2 şu an yalnızca anlık durumu gösteriyor. Durum değişikliklerinin kim tarafından ve ne zaman yapıldığı audit log'a (Y-2, 3. hafta) yazılacak.
 7. **Eşzamanlılık testi yazılmadı.** Raporun 14. bölümündeki iki iş parçacığıyla yapılan gerçek eşzamanlılık testi, ödünç verme işlemiyle birlikte yazılmalı. Koşullu güncellemenin bayat veriyi reddettiği şimdilik yalnızca tek iş parçacıklı bir testle doğrulandı.
 8. **Arayüz yapılmadı.** React iskeleti (Güray) henüz depoda olmadığı için nüsha ve rezervasyon ekranları 3. haftaya kaldı. Backend API'leri hazır.
-9. **Gecikme.** İlk hafta için planlanan ortak iskelet ve servis arayüzleri zamanında hazır değildi. Bu yüzden işlerime Enes'in iskeleti main'e alındıktan sonra, ancak 2. haftanın sonunda başlayabildim.
+9. **PR onaysız main'e alındı.** Çalışma kurallarına (12.3) göre her PR'ın en az bir ekip üyesince onaylanması gerekiyor. PR #3 insan bir ekip üyesinin onayı alınmadan main'e alındı, yalnızca otomatik Copilot incelemesi yapıldı. Katalog uygulamasındaki eklemeler (nüsha API'si, ortak test yardımcısı) için Enes Tekneci'nin sonradan incelemesi istendi.
+10. **Gecikme.** İlk hafta için planlanan ortak iskelet ve servis arayüzleri zamanında hazır değildi. Bu yüzden işlerime Enes'in iskeleti main'e alındıktan sonra, ancak 2. haftanın sonunda başlayabildim.
 
 ## 3. Sonraki adımlar (3. hafta)
 - **Nüsha:** N-3 (kayıp, hasar, bulundu) ve N-4 (hizmet dışı bırakma). İkisi de Taha'nın ceza servisiyle birlikte çalışacak.
