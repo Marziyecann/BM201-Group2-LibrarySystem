@@ -1,0 +1,211 @@
+intent,template
+kitap_arama,{kitap} adlı kitabı arıyorum
+kitap_arama,{kitap} kitabını bul
+kitap_arama,{yazar} adlı yazarın kitapları
+kitap_arama,{yazar} yazarının kitaplarını göster
+kitap_arama,katalogda {kitap} kitabını ara
+kitap_arama,{yazar} ne yazmış
+kitap_arama,{yazar} kitapları
+kitap_arama,{kitap} kitabını bulmama yardım eder misin
+kitap_arama,{yazar} tarafından yazılan kitapları listele
+kitap_arama,{kitap} adlı eseri arıyorum
+kitap_arama,{kitap} kitabının yazarı kim
+kitap_arama,{yazar} eserlerini görmek istiyorum
+kitap_arama,bana {yazar} kitaplarını getir
+kitap_arama,{kitap} diye bir kitap arıyorum
+kitap_arama,{kitap} kitabı hakkında bilgi ver
+kitap_arama,kütüphanede {yazar} kitapları hangileri
+kitap_arama,{yazar} yazarına ait eserleri ara
+kitap_arama,kitap ara: {kitap}
+kitap_arama,{kitap} kitabını katalogda göster
+kitap_arama,{yazar} adlı yazarın {kitap} kitabını arıyorum
+kitap_arama,yazar adına göre ara {yazar}
+kitap_arama,{kitap} başlıklı kitabı bulabilir misin?
+kitap_arama,"{yazar} kim, kitapları neler"
+kitap_arama,"Sayın yetkili, {kitap} adlı eseri katalogda arar mısınız?"
+kitap_arama,{yazar} hangi kitapları yazmış
+kitap_arama,{kitap} kitabının detaylarını görmek istiyorum
+kitap_arama,arama yap {kitap}
+kitap_arama,{yazar} romanlarını listeler misin
+kitap_arama,"{kitap} kitabına ulaşmak istiyorum, katalogda nerede"
+kitap_arama,{yazar} isimli yazarın tüm eserlerini arar mısın
+musaitlik,{kitap} müsait mi?
+musaitlik,{kitap} kitabı müsait mi
+musaitlik,{kitap} adlı kitap şu an rafta mı?
+musaitlik,{kitap} kitabını ödünç alabilir miyim
+musaitlik,{kitap} kitabı başkasında mı
+musaitlik,{kitap} adlı kitap ödünçte mi
+musaitlik,{kitap} kitabından kaç kopya var
+musaitlik,{kitap} kitabının boşta kopyası var mı
+musaitlik,{kitap} kitabı alınabilir durumda mı
+musaitlik,{kitap} kitabı ne zaman müsait olur
+musaitlik,{yazar} yazarının {kitap} kitabı müsait mi?
+musaitlik,{kitap} kitabı kütüphanede mevcut mu
+musaitlik,şu an {kitap} kitabını alabilir miyim
+musaitlik,{kitap} kitabı rezerve edilmiş mi
+musaitlik,{kitap} kitabı için sıra var mı
+musaitlik,{kitap} adlı eser stokta mı
+musaitlik,{kitap} kitabının durumu nedir
+musaitlik,{kitap} kitabı iade edildi mi
+musaitlik,{kitap} kitabı rafta duruyor mu
+musaitlik,{kitap} ödünç verilebilir mi
+musaitlik,{kitap} kitabını bugün alıp götürebilir miyim
+musaitlik,{kitap} kitabı kimsede değil mi
+musaitlik,{kitap} adlı kitabın uygun kopyası bulunmakta mıdır?
+musaitlik,{kitap} boşta mı
+musaitlik,{kitap} kitabı müsaitse almak istiyorum
+musaitlik,{kitap} kitabının tüm kopyaları dolu mu
+musaitlik,merhaba {kitap} kitabı şu an alınabilir mi
+musaitlik,{yazar} kitabı {kitap} rafta var mı
+musaitlik,{kitap} kitabını rezerve edebilir miyim
+musaitlik,{kitap} kitabı ne zaman geri gelir
+oneri,bana ne okumamı önerirsin
+oneri,kitap önerir misin?
+oneri,{yazar} gibi yazarlar öner
+oneri,"{kitap} kitabını sevdim, benzer bir şey önerir misin"
+oneri,bugün ne okusam
+oneri,bana bir roman öner
+oneri,"canım sıkılıyor, okuyacak bir şey önerir misin"
+oneri,{yazar} tarzında kitap öner
+oneri,{kitap} kitabına benzer kitaplar
+oneri,bilim kurgu önerisi istiyorum
+oneri,tatil için kitap önerisi
+oneri,en çok okunan kitaplar hangileri
+oneri,popüler kitapları öner
+oneri,bana uygun kitap öner
+oneri,ilgimi çekecek bir kitap tavsiye et
+oneri,polisiye sever biri için ne önerirsin
+oneri,kısa bir kitap önerir misin
+oneri,yeni başlayan biri için kitap tavsiyesi
+oneri,kitap tavsiyesi lütfen
+oneri,Okuma geçmişime göre bana öneride bulunabilir misiniz?
+oneri,{yazar} okuyanlar başka kimi okur
+oneri,{kitap} kitabını okuduktan sonra ne okumalıyım
+oneri,bu ay ne okuyayım
+oneri,sınav stresinden uzaklaştıracak bir kitap öner
+oneri,tarih kitabı tavsiye eder misin
+oneri,klasiklerden bir öneri yap
+oneri,öneri ver
+oneri,hangi kitabı okumalıyım?
+oneri,bana özel kitap önerileri göster
+oneri,felsefeye giriş için ne okunur
+odunc_durumu,ödünç aldığım kitaplar neler
+odunc_durumu,kitaplarımı ne zaman iade etmeliyim?
+odunc_durumu,iade tarihim ne zaman
+odunc_durumu,üzerimde kaç kitap var
+odunc_durumu,ödünçlerimi göster
+odunc_durumu,{kitap} kitabının iade tarihi ne zaman
+odunc_durumu,{kitap} kitabını uzatabilir miyim
+odunc_durumu,süremi uzatmak istiyorum
+odunc_durumu,teslim tarihi yaklaşan kitabım var mı
+odunc_durumu,gecikmiş kitabım var mı
+odunc_durumu,aldığım kitapların listesi
+odunc_durumu,kitabımın süresi doldu mu
+odunc_durumu,ödünç geçmişim
+odunc_durumu,şu an elimde hangi kitaplar var
+odunc_durumu,kaç gün kaldı iadeye
+odunc_durumu,yenileme yapmak istiyorum
+odunc_durumu,{kitap} kitabını ne zaman teslim etmem gerekiyor
+odunc_durumu,hesabımdaki ödünç kayıtları
+odunc_durumu,Mevcut ödünç işlemlerimin durumunu öğrenebilir miyim?
+odunc_durumu,kitabımı yeniledim mi
+odunc_durumu,iade etmem gereken kitap var mı
+odunc_durumu,bu hafta teslim edilecek kitaplarım
+odunc_durumu,son aldığım kitap ne
+odunc_durumu,ödünç süremi kontrol et
+odunc_durumu,kitaplarımın son teslim günleri
+odunc_durumu,{kitap} kitabı için kaç günüm kaldı
+odunc_durumu,uzatma hakkım kaldı mı
+odunc_durumu,profilimdeki ödünçler
+odunc_durumu,iade ettiğim kitap sisteme düştü mü
+odunc_durumu,ödünç durumum
+ceza_sorgulama,cezam var mı
+ceza_sorgulama,ne kadar borcum var?
+ceza_sorgulama,gecikme cezam ne kadar
+ceza_sorgulama,borcumu öğrenmek istiyorum
+ceza_sorgulama,toplam ceza tutarım
+ceza_sorgulama,cezamı nasıl öderim
+ceza_sorgulama,hesabımda ödenmemiş ceza var mı
+ceza_sorgulama,{kitap} kitabı için ceza yedim mi
+ceza_sorgulama,kaç lira ceza birikti
+ceza_sorgulama,borcum yüzünden kitap alamıyor muyum
+ceza_sorgulama,ceza durumum
+ceza_sorgulama,cezalarımı göster
+ceza_sorgulama,Hesabıma tanımlanmış herhangi bir gecikme cezası bulunuyor mu?
+ceza_sorgulama,geç getirdiğim kitap için ne kadar ödeyeceğim
+ceza_sorgulama,cezam silindi mi
+ceza_sorgulama,ödediğim ceza düştü mü
+ceza_sorgulama,borç sorgulama
+ceza_sorgulama,kütüphaneye borcum var mı
+ceza_sorgulama,ceza geçmişim
+ceza_sorgulama,"{kitap} kitabını geç getirdim, cezası ne kadar"
+ceza_sorgulama,bugüne kadar ne kadar ceza ödedim
+ceza_sorgulama,ceza bakiyem
+ceza_sorgulama,cezam yüzünden hesabım kilitlendi mi
+ceza_sorgulama,bana kesilen cezalar
+ceza_sorgulama,borcum kaç TL
+ceza_sorgulama,gecikmeden dolayı borçlu muyum
+ceza_sorgulama,ceza tutarımı söyler misin?
+ceza_sorgulama,profilimde ceza görünüyor neden
+ceza_sorgulama,günlük cezam ne kadar birikti
+ceza_sorgulama,ödenmemiş borçlarım
+kurallar,ödünç süresi kaç gün
+kurallar,en fazla kaç kitap alabilirim?
+kurallar,kitap kaç kez uzatılabilir
+kurallar,günlük gecikme cezası ne kadar
+kurallar,rezervasyon nasıl yapılır
+kurallar,kütüphane saat kaçta açılıyor
+kurallar,çalışma saatleri neler
+kurallar,kütüphane kuralları neler
+kurallar,ödünç alma kuralları
+kurallar,uzatma kuralı nedir
+kurallar,geç iade edersem ne olur
+kurallar,rezervasyon ne kadar süre geçerli
+kurallar,hafta sonu açık mısınız?
+kurallar,aynı anda kaç kitap ödünç alınabilir
+kurallar,kitap kaybedersem ne yapmalıyım
+kurallar,Kütüphane yönetmeliği hakkında bilgi alabilir miyim?
+kurallar,ceza nasıl hesaplanıyor
+kurallar,kitap yenileme kaç defa yapılabilir
+kurallar,14 gün sonra ne oluyor
+kurallar,rezerve edilmiş kitap ne kadar bekletilir
+kurallar,kütüphaneye üye olmak için ne gerekir
+kurallar,cezalı üye kitap alabilir mi
+kurallar,iade süresi geçerse ceza başlar mı
+kurallar,kütüphane kaçta kapanıyor
+kurallar,sınav döneminde saatler değişiyor mu
+kurallar,kurallar
+kurallar,başkası adına kitap alabilir miyim
+kurallar,rezervasyonu kim yapabilir
+kurallar,bir kitabı en fazla ne kadar süre tutabilirim
+kurallar,kitap uzatma şartları nelerdir
+kapsam_disi,bugün hava nasıl
+kapsam_disi,dün maçı kim kazandı
+kapsam_disi,bana bir fıkra anlat
+kapsam_disi,2 artı 2 kaç eder
+kapsam_disi,en iyi pizza nerede yenir
+kapsam_disi,nasılsın
+kapsam_disi,seni kim yaptı
+kapsam_disi,dolar kaç TL
+kapsam_disi,yarın yağmur yağacak mı?
+kapsam_disi,Galatasaray maçı saat kaçta
+kapsam_disi,bir şiir yaz
+kapsam_disi,ödevimi yapar mısın
+kapsam_disi,python nasıl öğrenilir
+kapsam_disi,sevgilimden ayrıldım ne yapmalıyım
+kapsam_disi,Türkiye'nin başkenti neresi
+kapsam_disi,kahve mi çay mı
+kapsam_disi,konser bileti almak istiyorum
+kapsam_disi,yemek tarifi ver
+kapsam_disi,en yakın eczane nerede
+kapsam_disi,şarkı öner
+kapsam_disi,film önerir misin
+kapsam_disi,karekök 144 kaç
+kapsam_disi,saat kaç
+kapsam_disi,Lütfen bana borsa hakkında bilgi verin.
+kapsam_disi,futbol konuşalım
+kapsam_disi,bugün günlerden ne
+kapsam_disi,hangi telefonu almalıyım
+kapsam_disi,bilgisayarım açılmıyor
+kapsam_disi,uçak bileti fiyatları
+kapsam_disi,espri yap
