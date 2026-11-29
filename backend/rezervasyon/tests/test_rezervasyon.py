@@ -8,6 +8,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from katalog.models import Book, Copy
+from odunc.models import Loan
 from rezervasyon import services
 from rezervasyon.models import Reservation
 from uyelik.models import Member
@@ -69,6 +70,14 @@ def test_rejected_for_inactive_book_or_book_without_copies():
     inactive.save()
     assert c.post(URL, {"book": inactive.id}, format="json").status_code == 400
     assert c.post(URL, {"book": Book.objects.create(title="Bos").id}, format="json").status_code == 400
+
+
+def test_member_cannot_reserve_book_they_already_borrowed():
+    c, member = member_client()
+    book = borrowed_book()
+    Loan.objects.create(copy=book.copies.get(), member=member, due_date=timezone.localdate())
+    r = c.post(URL, {"book": book.id}, format="json")
+    assert r.status_code == 400 and "ödünçte" in r.data["detail"]
 
 
 def test_suspended_member_cannot_reserve():

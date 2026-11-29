@@ -36,6 +36,8 @@ def rezervasyon_yap(member, book):
         raise RezervasyonHatasi("Kitabın nüshası yok.")
     if book.copies.filter(status=Copy.Status.MUSAIT).exists():
         raise RezervasyonHatasi("Kitabın müsait nüshası var; doğrudan ödünç alınabilir.")
+    if member.loans.active().filter(copy__book=book).exists():
+        raise RezervasyonHatasi("Bu kitap zaten sizde ödünçte.")
     aktif = member.reservations.filter(status__in=Reservation.AKTIF)
     if aktif.filter(book=book).exists():
         raise RezervasyonHatasi("Bu kitap için zaten aktif rezervasyonunuz var.")
