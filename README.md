@@ -50,3 +50,23 @@ python ml/assistant/check_data.py         # asistan verisi kontrolü
 | `DELETE /api/katalog/books/<id>/` | Silmez, hizmet dışı bırakır (KT-1) |
 | `/api/katalog/authors/`, `/api/katalog/publishers/` | Yazar ve yayınevi yönetimi (KT-2) |
 | `GET /api/katalog/categories/` | Kategori listesi |
+
+## API (ceza ve öneri)
+
+| Uç nokta | Açıklama |
+|---|---|
+| `GET /api/ceza/?status=&type=&member=` | Cezalar; üye yalnızca kendi cezalarını görür (C-1) |
+| `GET /api/ceza/borc/` | Borç özeti: ödenmemiş ceza + biriken gecikme; personel `?member=<id>` (C-1) |
+| `POST /api/ceza/<id>/tahsil/` | Ceza tahsilatı kaydı, Admin/Kütüphaneci (C-2) |
+| `POST /api/ceza/<id>/iptal/` | Gerekçeli iptal (`{"reason": ...}`), yalnızca Admin (C-4) |
+| `GET /api/oneri/` | "Sana önerilenler": ALS → tür tercihi → popülerlik stratejisi; personel `?member=<id>` (ML-1) |
+| `GET /api/oneri/benzer/<kitap>/` | "Bu kitabı alanlar şunları da aldı" (item-kNN) (ML-2) |
+
+## Gece komutları ve öneri modeli
+
+```bash
+python manage.py refresh_recommendations   # ALS + item-kNN'i ödünç verisiyle eğitir, öneri tablolarını yazar (~10 sn)
+python manage.py update_suspensions        # borcu limite ulaşan üyeyi askıya alır, düşeni aktifleştirir
+python ml/training/train_recommender.py     # model karşılaştırması -> ml/results/recommender_comparison.md
+pytest -p no:django ml/tests                # sıralama metrikleri ve modellerin birim testleri
+```
