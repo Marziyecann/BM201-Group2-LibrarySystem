@@ -32,8 +32,8 @@ Testler (`pytest`, 10 test, hepsi geçiyor): anonim erişimin reddi, üyenin yaz
 |---|---|
 | Alt küme | 10 popülerlik diliminden 200'er kitap, toplam **2.000 kitap** |
 | Üyeler | Bu kitaplarda en az 10 olumlu puanı olan kullanıcılardan **3.000 üye** |
-| Ödünçler | Olumlu puanlardan **50.361 kapanmış ödünç** (üye başına ortalama 16,8, en az 10, en fazla 44). Tarihler her üyenin kendi sırası korunarak son iki yıla yayıldı; bir üyede aynı anda en fazla 2 açık ödünç var. |
-| Nüshalar | Popülerliğe göre 3 / 2 / 1 nüsha; aynı anda açık ödünç sayısı bunu aşan kitaplarda nüsha sayısı ödünçleri karşılayacak kadar artırıldı. Toplam **4.765 nüsha** |
+| Ödünçler | Olumlu puanlardan **50.361 kapanmış ödünç** (üye başına ortalama 16,8, en az 10, en fazla 44). Tarihler her üyenin kendi sırası korunarak son iki yıla eşit aralıklarla yayıldı; bir üyenin ödünçleri hiç üst üste binmiyor (aynı anda en fazla 1 açık ödünç). |
+| Nüshalar | Popülerliğe göre 3 / 2 / 1 nüsha; aynı anda açık ödünç sayısı bunu aşan kitaplarda nüsha sayısı ödünçleri karşılayacak kadar artırıldı. Toplam **4.784 nüsha** |
 | Kategoriler | 155 etiket elle 13 kategoriye eşlendi (`ml/data/category_tags.csv`) |
 | Üye tercihleri | Her üyeye en çok okuduğu 3 kategori atandı |
 
@@ -50,7 +50,7 @@ Kategori dağılımı (bir kitap en fazla 3 kategoride olabilir):
 | | | Şiir | 28 |
 
 ### 1.4 Seed komutu (`python manage.py seed_demo`)
-- İşlenmiş veriden 2.000 kitap, 1.815 yazar, 13 kategori, 4.765 nüsha (KB000001… barkodlu) ve 3.000 üye yüklenir. Admin, Kütüphaneci ve Üye grupları oluşturulur.
+- İşlenmiş veriden 2.000 kitap, 1.815 yazar, 13 kategori, 4.784 nüsha (KB000001… barkodlu) ve 3.000 üye yüklenir. Admin, Kütüphaneci ve Üye grupları oluşturulur.
 - Üyelerin ad, e-posta ve telefon bilgileri Faker (tr_TR) ile üretilir. Seed üyelerinin giriş hesabı yoktur (7.1, 8).
 - Veritabanında kitap varsa komut durur; `--reset` ile yeniden yüklenir. Yükleme tek transaction içinde yapılır ve yaklaşık 1 saniye sürer.
 
@@ -82,8 +82,8 @@ Emin olunmayan 13 başlık yayınevi ve kitapçı sitelerinden (Kitapyurdu, İş
 5. **Yetki sınıfı geçici.** Rol bazlı yetki (K-2, Güray) henüz yok. Katalogda grup adına bakan basit bir yetki sınıfı kullanıldı. K-2 gelince onunla değiştirilecek.
 6. **Katalog arayüzü (React) yapılmadı.** React iskeleti henüz depoda olmadığı için katalog ekranları 3. haftaya kaldı. Backend API hazır.
 7. **Hizmet dışı bırakma audit log'a yazılmıyor.** Audit log modülü (Y, Marziye) gelince bağlanacak.
-8. **Seed ödünç tarihleri tek güne yığılıyordu (ekip içi geri bildirimle bulundu, düzeltildi).** İlk sürümde tarihler dosya sırasına göre tüm ödünçlere birlikte dağıtılıyordu (günde yaklaşık 69 ödünç). `ratings.csv`'de bir kullanıcının puanları art arda durduğu için 3.000 üyenin 2.132'si tek günde 5'ten fazla kitap almış görünüyordu; en kötü örnekte bir üye tek günde 40 kitap almıştı ve bir üyede aynı anda 44 açık ödünç vardı. Kural en fazla 5 aktif ödünç olduğu için bu, üyenin ödünç geçmişi ekranında tutarsız görünecekti. Çözüm: tarihler artık her üyenin kendi ödünç sırası korunarak, üyeye özgü rastgele bir başlangıçtan bugüne yayılıyor. Sonuçta hiçbir üye bir günde birden fazla kitap almıyor ve bir üyede aynı anda en fazla 2 açık ödünç var. `prepare_data.py` artık 5 aktif ödünç kuralı ihlal edilirse hata veriyor. Öneri modeli için önemli olan üye içi sıra değişmedi.
-9. **Popüler kitaplarda nüsha sayısı ödünçlere yetmiyordu (kod incelemesinde bulundu, düzeltildi).** Nüsha sayısı yalnızca popülerlik dilimine göre (3 / 2 / 1) veriliyordu ve ödünç tarihlerine bakılmıyordu. 2.000 kitabın 791'inde aynı anda açık ödünç sayısı nüsha sayısını aşıyordu; en kötü örnekte 3 nüshalı bir kitapta aynı anda 25 açık ödünç vardı. 15 kitapta ise iki yıldaki toplam ödünç günü, tüm nüshaların karşılayabileceğinin üstündeydi (Harry Potter ve Ateş Kadehi'nde yaklaşık 3 katı). Yani ödünçleri nüshalara çakışmasız dağıtmak imkânsızdı. Çözüm: `prepare_data.py` her ödünçü tarih sırasıyla o gün boş olan ilk nüshaya atıyor ve kitabın nüsha sayısını en az aynı anda açık ödünç sayısı kadar yapıyor. Tarihler değişmedi; toplam nüsha 3.400'den 4.765'e çıktı.
+8. **Seed ödünç tarihleri tek güne yığılıyordu (ekip içi geri bildirimle bulundu, düzeltildi).** İlk sürümde tarihler dosya sırasına göre tüm ödünçlere birlikte dağıtılıyordu (günde yaklaşık 69 ödünç). `ratings.csv`'de bir kullanıcının puanları art arda durduğu için 3.000 üyenin 2.132'si tek günde 5'ten fazla kitap almış görünüyordu; en kötü örnekte bir üye tek günde 40 kitap almıştı ve bir üyede aynı anda 44 açık ödünç vardı. Kural en fazla 5 aktif ödünç olduğu için bu, üyenin ödünç geçmişi ekranında tutarsız görünecekti. Çözüm: tarihler artık her üyenin kendi ödünç sırası korunarak, üyeye özgü rastgele bir başlangıçtan bugüne yayılıyor. Ödünçler eşit aralıklarla yayıldığı için iki ödünç arası en az 16 gün ve bir üyenin ödünçleri hiç üst üste binmiyor (aynı anda en fazla 1 açık ödünç). `prepare_data.py` bir üyenin ödünçleri çakışırsa ya da sırası bozulursa hata veriyor. Öneri modeli için önemli olan üye içi sıra değişmedi.
+9. **Popüler kitaplarda nüsha sayısı ödünçlere yetmiyordu (kod incelemesinde bulundu, düzeltildi).** Nüsha sayısı yalnızca popülerlik dilimine göre (3 / 2 / 1) veriliyordu ve ödünç tarihlerine bakılmıyordu. 2.000 kitabın 791'inde aynı anda açık ödünç sayısı nüsha sayısını aşıyordu; en kötü örnekte 3 nüshalı bir kitapta aynı anda 25 açık ödünç vardı. 15 kitapta ise iki yıldaki toplam ödünç günü, tüm nüshaların karşılayabileceğinin üstündeydi (Harry Potter ve Ateş Kadehi'nde yaklaşık 3 katı). Yani ödünçleri nüshalara çakışmasız dağıtmak imkânsızdı. Çözüm: `prepare_data.py` her ödünçü tarih sırasıyla o gün boş olan ilk nüshaya atıyor ve kitabın nüsha sayısını en az aynı anda açık ödünç sayısı kadar yapıyor. Toplam nüsha 3.400'den 4.784'e çıktı.
 10. **Planlanan sıra tutmadı.** İlk hafta için planlanan ortak iskelet depoda yoktu. Katalog ve seed işleri bu yüzden gecikti ve iskeleti ben kurmak zorunda kaldım.
 
 ## 3. Sonraki adımlar (3. hafta)
