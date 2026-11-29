@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
+    'kimlik',
     'katalog',
     'uyelik',
     'rezervasyon',
@@ -135,3 +136,14 @@ REST_FRAMEWORK = {
     'PAGE_SIZE': 20,
 }
 REST_FRAMEWORK['EXCEPTION_HANDLER'] = 'config.api.exception_handler'
+# Giris denemesi siniri: dakikada 5 (oneri raporu 11).
+REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] = {'login': '5/min'}
+
+# Oturum (oneri raporu 11): 30 dakika hareketsizlikte biter; her istek sureyi yeniler.
+SESSION_COOKIE_AGE = 30 * 60
+SESSION_SAVE_EVERY_REQUEST = True
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+# React CSRF token'i cerezden okuyup X-CSRFToken basligiyla gonderir (6.4), bu yuzden HttpOnly degil.
+CSRF_COOKIE_HTTPONLY = False
+CSRF_COOKIE_SAMESITE = 'Lax'
