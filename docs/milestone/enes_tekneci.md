@@ -32,7 +32,7 @@ Testler (`pytest`, 10 test, hepsi geçiyor): anonim erişimin reddi, üyenin yaz
 |---|---|
 | Alt küme | 10 popülerlik diliminden 200'er kitap, toplam **2.000 kitap** |
 | Üyeler | Bu kitaplarda en az 10 olumlu puanı olan kullanıcılardan **3.000 üye** |
-| Ödünçler | Olumlu puanlardan **50.361 kapanmış ödünç** (üye başına ortalama 16,8, en az 10, en fazla 44). Tarihler son iki yıla dosya sırası korunarak yayıldı. |
+| Ödünçler | Olumlu puanlardan **50.361 kapanmış ödünç** (üye başına ortalama 16,8, en az 10, en fazla 44). Tarihler her üyenin kendi sırası korunarak son iki yıla yayıldı; bir üyede aynı anda en fazla 2 açık ödünç var. |
 | Nüshalar | Popülerliğe göre 3 / 2 / 1 nüsha, toplam **3.400 nüsha** |
 | Kategoriler | 155 etiket elle 13 kategoriye eşlendi (`ml/data/category_tags.csv`) |
 | Üye tercihleri | Her üyeye en çok okuduğu 3 kategori atandı |
@@ -82,7 +82,8 @@ Emin olunmayan 13 başlık yayınevi ve kitapçı sitelerinden (Kitapyurdu, İş
 5. **Yetki sınıfı geçici.** Rol bazlı yetki (K-2, Güray) henüz yok. Katalogda grup adına bakan basit bir yetki sınıfı kullanıldı. K-2 gelince onunla değiştirilecek.
 6. **Katalog arayüzü (React) yapılmadı.** React iskeleti henüz depoda olmadığı için katalog ekranları 3. haftaya kaldı. Backend API hazır.
 7. **Hizmet dışı bırakma audit log'a yazılmıyor.** Audit log modülü (Y, Marziye) gelince bağlanacak.
-8. **Planlanan sıra tutmadı.** İlk hafta için planlanan ortak iskelet depoda yoktu. Katalog ve seed işleri bu yüzden gecikti ve iskeleti ben kurmak zorunda kaldım.
+8. **Seed ödünç tarihleri tek güne yığılıyordu (ekip içi geri bildirimle bulundu, düzeltildi).** İlk sürümde tarihler dosya sırasına göre tüm ödünçlere birlikte dağıtılıyordu (günde yaklaşık 69 ödünç). `ratings.csv`'de bir kullanıcının puanları art arda durduğu için 3.000 üyenin 2.132'si tek günde 5'ten fazla kitap almış görünüyordu; en kötü örnekte bir üye tek günde 40 kitap almıştı ve bir üyede aynı anda 44 açık ödünç vardı. Kural en fazla 5 aktif ödünç olduğu için bu, üyenin ödünç geçmişi ekranında tutarsız görünecekti. Çözüm: tarihler artık her üyenin kendi ödünç sırası korunarak, üyeye özgü rastgele bir başlangıçtan bugüne yayılıyor. Sonuçta hiçbir üye bir günde birden fazla kitap almıyor ve bir üyede aynı anda en fazla 2 açık ödünç var. `prepare_data.py` artık 5 aktif ödünç kuralı ihlal edilirse hata veriyor. Öneri modeli için önemli olan üye içi sıra değişmedi.
+9. **Planlanan sıra tutmadı.** İlk hafta için planlanan ortak iskelet depoda yoktu. Katalog ve seed işleri bu yüzden gecikti ve iskeleti ben kurmak zorunda kaldım.
 
 ## 3. Sonraki adımlar (3. hafta)
 - Asistan: şablonlardan yaklaşık 2.000 eğitim cümlesi üretmek, diğer üç üyenin test cümlelerini toplamak, TF-IDF + Lojistik Regresyon ve BERTurk modellerini eğitmek, güven eşiğini seçmek, ONNX'e aktarmak (ML-5).
