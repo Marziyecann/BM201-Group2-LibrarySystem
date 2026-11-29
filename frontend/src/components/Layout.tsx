@@ -1,0 +1,62 @@
+import { NavLink, Outlet, useNavigate } from "react-router";
+
+import { hasRole, useLogout, useMe } from "@/auth/auth";
+import { Button } from "@/components/ui/button";
+import type { Role } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+/** Menu: her modul kendi sayfasini buraya ekler. Rolu olmayan kullanici o maddeyi gormez. */
+export const NAV: { to: string; label: string; roles: Role[] }[] = [
+  { to: "/", label: "Ana sayfa", roles: ["Admin", "Kütüphaneci", "Üye"] },
+  { to: "/katalog", label: "Katalog", roles: ["Admin", "Kütüphaneci", "Üye"] },
+  { to: "/odunc", label: "Ödünç ve iade", roles: ["Admin", "Kütüphaneci"] },
+  { to: "/oduncler", label: "Ödünçlerim", roles: ["Üye"] },
+  { to: "/uyeler", label: "Üyeler", roles: ["Admin", "Kütüphaneci"] },
+  { to: "/rezervasyonlar", label: "Rezervasyonlar", roles: ["Admin", "Kütüphaneci", "Üye"] },
+  { to: "/personel", label: "Personel", roles: ["Admin"] },
+];
+
+export function Layout() {
+  const { data: me } = useMe();
+  const logout = useLogout();
+  const navigate = useNavigate();
+  const items = NAV.filter((item) => hasRole(me, ...item.roles));
+
+  return (
+    <div className="min-h-screen md:grid md:grid-cols-[220px_1fr]">
+      <aside className="border-b bg-card md:min-h-screen md:border-r md:border-b-0">
+        <div className="px-5 py-4">
+          <p className="text-sm font-semibold">Kütüphane</p>
+          <p className="text-xs text-muted-foreground">Yönetim Sistemi</p>
+        </div>
+        <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:grid md:overflow-visible" aria-label="Ana menü">
+          {items.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.to === "/"}
+              className={({ isActive }) =>
+                cn("whitespace-nowrap rounded-md px-3 py-2 text-sm hover:bg-muted", isActive && "bg-muted font-medium text-primary")
+              }
+            >
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+      </aside>
+      <div className="min-w-0">
+        <header className="flex items-center justify-end gap-3 border-b bg-card px-6 py-3 text-sm">
+          <span className="text-muted-foreground">
+            {me?.member?.name ?? me?.username} · {me?.roles.join(", ")}
+          </span>
+          <Button variant="outline" size="sm" onClick={() => logout.mutate(undefined, { onSettled: () => navigate("/giris") })}>
+            Çıkış
+          </Button>
+        </header>
+        <main className="mx-auto grid max-w-6xl gap-6 px-6 py-6">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}
