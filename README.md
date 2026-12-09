@@ -98,11 +98,36 @@ Rol ve yetki için ortak sınıflar `kimlik/permissions.py` (`IsAdmin`, `IsStaff
 | `GET /api/oneri/` | "Sana önerilenler": ALS → tür tercihi → popülerlik stratejisi; personel `?member=<id>` (ML-1) |
 | `GET /api/oneri/benzer/<kitap>/` | "Bu kitabı alanlar şunları da aldı" (item-kNN) (ML-2) |
 
+## API (nüsha ve rezervasyon)
+
+| Uç nokta | Açıklama |
+|---|---|
+| `GET/POST /api/katalog/copies/?book=&status=&search=` | Barkodlu nüsha ekleme (barkod boşsa otomatik üretilir) ve durum takibi (N-1, N-2) |
+| `POST /api/katalog/copies/<id>/kayip/` | Nüshayı kayıp bildirir; aktif ödünçteyse ödünç Kayıp olur, gecikme + kayıp cezası yazılır (N-3) |
+| `POST /api/katalog/copies/<id>/bulundu/` | Kayıp nüsha bulununca ödenmemiş kayıp cezası iptal edilir; nüsha sıradakine ayrılır ya da Müsait olur (N-3) |
+| `POST /api/katalog/copies/<id>/hasar/`, `.../onarildi/` | Hasar bildirimi (hasar cezasıyla) ve onarım sonrası dolaşıma alma (N-3) |
+| `POST /api/katalog/copies/<id>/hizmet-disi/` | Nüshayı hizmet dışı bırakır; silme yoktur (N-4) |
+| `GET/POST /api/rezervasyon/?status=&book=&member=` | Rezervasyon yapma ve sıra takibi; üye yalnızca kendi kayıtlarını görür (R-1, R-2) |
+| `POST /api/rezervasyon/<id>/iptal/` | Rezervasyon iptali; Hazır durumdaki iptal edilirse nüsha sıradakine ayrılır (R-3) |
+
+## API (raporlama ve yönetim – yalnızca Admin)
+
+| Uç nokta | Açıklama |
+|---|---|
+| `GET /api/rapor/dashboard/` | Temel göstergeler, nüsha durum dağılımı ve son 12 aylık ödünç grafiği (RP-1) |
+| `GET /api/rapor/populer/?days=&limit=` | En çok ödünç alınan kitaplar ve kategoriler (RP-2) |
+| `GET /api/rapor/geciken-ve-cezalar/?date_from=&date_to=` | Geciken ödünçler (biriken gecikme cezasıyla) ve ceza raporu (RP-3) |
+| `GET /api/rapor/export/<dashboard\|populer\|geciken\|cezalar>/<csv\|pdf>/` | CSV ve PDF dışa aktarma (RP-4, RP-5) |
+| `GET/PATCH /api/yonetim/settings/` | Tablo 9 iş kuralı ayarlarını listeleme ve güncelleme (Y-1) |
+| `GET /api/yonetim/audit-logs/?action=&entity=&user=&date_from=&date_to=&search=` | Audit log görüntüleme ve filtreleme (Y-2, Y-3) |
+| `GET /api/yonetim/audit-logs/export/<csv\|pdf>/` | Filtrelenmiş audit log CSV/PDF dışa aktarma (Y-3) |
+
 ## Gece komutları ve öneri modeli
 
 ```bash
 python manage.py refresh_recommendations   # ALS + item-kNN'i ödünç verisiyle eğitir, öneri tablolarını yazar (~10 sn)
 python manage.py update_suspensions        # borcu limite ulaşan üyeyi askıya alır, düşeni aktifleştirir
+python manage.py expire_reservations       # alma süresi dolan Hazır rezervasyonları kapatır, nüshayı sıradakine ayırır (R-4)
 python ml/training/train_recommender.py     # model karşılaştırması -> ml/results/recommender_comparison.md
 pytest -p no:django ml/tests                # sıralama metrikleri ve modellerin birim testleri
 ```
