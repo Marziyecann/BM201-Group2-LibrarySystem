@@ -9,10 +9,14 @@ import { cn } from "@/lib/utils";
 export const NAV: { to: string; label: string; roles: Role[] }[] = [
   { to: "/", label: "Ana sayfa", roles: ["Admin", "Kütüphaneci", "Üye"] },
   { to: "/katalog", label: "Katalog", roles: ["Admin", "Kütüphaneci", "Üye"] },
+  { to: "/nushalar", label: "Nüshalar", roles: ["Admin", "Kütüphaneci"] },
   { to: "/odunc", label: "Ödünç ve iade", roles: ["Admin", "Kütüphaneci"] },
   { to: "/oduncler", label: "Ödünçlerim", roles: ["Üye"] },
   { to: "/uyeler", label: "Üyeler", roles: ["Admin", "Kütüphaneci"] },
   { to: "/rezervasyonlar", label: "Rezervasyonlar", roles: ["Admin", "Kütüphaneci", "Üye"] },
+  { to: "/raporlar", label: "Raporlar", roles: ["Admin"] },
+  { to: "/ayarlar", label: "Ayarlar", roles: ["Admin"] },
+  { to: "/audit-log", label: "Audit Log", roles: ["Admin"] },
   { to: "/personel", label: "Personel", roles: ["Admin"] },
 ];
 

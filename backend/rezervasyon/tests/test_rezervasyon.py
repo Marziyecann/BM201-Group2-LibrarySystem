@@ -175,3 +175,96 @@ def test_complete_only_for_member_it_was_assigned_to():
     assert services.tamamla(copy, m1) is True
     res.refresh_from_db()
     assert res.status == Reservation.Status.TAMAMLANDI
+
+
+# --------------------------------------------------------------------------- R-3, R-4, Y-1
+def test_member_cancels_waiting_reservation_updates_queue():
+    c1, m1 = member_client()
+    c2, m2 = member_client("mehmet")
+    book = borrowed_book()
+    r1 = services.rezervasyon_yap(m1, book)
+    r2 = services.rezervasyon_yap(m2, book)
+    assert services.sira_no(r2) == 2
+
+    # Baskasinin rezervasyonunu iptal etmeye calismak 404 (kayit seviyesinde yetki)
+    assert c2.post(f"{URL}{r1.id}/iptal/").status_code == 404
+
+    resp = c1.post(f"{URL}{r1.id}/iptal/")
+    assert resp.status_code == 200 and resp.data["status"] == "IPTAL"
+    assert services.sira_no(r2) == 1
+    # Zaten iptal edilen tekrar iptal edilemez
+    assert c1.post(f"{URL}{r1.id}/iptal/").status_code == 400
+
+
+def test_cancel_ready_reservation_passes_copy_to_next_or_available():
+    c1, m1 = member_client()
+    _, m2 = member_client("mehmet")
+    book = borrowed_book()
+    r1 = services.rezervasyon_yap(m1, book)
+    r2 = services.rezervasyon_yap(m2, book)
+    copy = book.copies.get()
+    services.siradakine_ayir(copy)
+
+    # r1 (HAZIR) iptal -> nusha r2'ye ayrilir
+    assert c1.post(f"{URL}{r1.id}/iptal/").status_code == 200
+    r2.refresh_from_db()
+    copy.refresh_from_db()
+    assert r2.status == Reservation.Status.HAZIR and r2.copy == copy
+    assert copy.status == Copy.Status.AYRILDI
+
+    # r2 (HAZIR) personel tarafindan iptal -> sira bos oldugu icin nusha MUSAIT
+    staff = staff_client()
+    assert staff.post(f"{URL}{r2.id}/iptal/").status_code == 200
+    copy.refresh_from_db()
+    assert copy.status == Copy.Status.MUSAIT
+
+
+def test_expire_reservations_passes_copy_to_next_and_command():
+    from django.core.management import call_command
+
+    _, m1 = member_client()
+    _, m2 = member_client("mehmet")
+    book = borrowed_book()
+    r1 = services.rezervasyon_yap(m1, book)
+    r2 = services.rezervasyon_yap(m2, book)
+    copy = book.copies.get()
+    services.siradakine_ayir(copy)
+
+    # Alma suresi henuz dolmadi -> 0 kapanir
+    assert services.suresi_dolanlari_kapat() == 0
+
+    # Alma suresini gecmise cek -> r1 SURESI_DOLDU, nusha r2'ye ayrilir
+    Reservation.objects.filter(pk=r1.pk).update(pickup_deadline=timezone.now() - timedelta(minutes=5))
+    call_command("expire_reservations")
+
+    r1.refresh_from_db()
+    r2.refresh_from_db()
+    copy.refresh_from_db()
+    assert r1.status == Reservation.Status.SURESI_DOLDU
+    assert r2.status == Reservation.Status.HAZIR and r2.copy == copy
+    assert copy.status == Copy.Status.AYRILDI
+
+    # r2'nin de suresi dolunca sira bos -> nusha MUSAIT
+    Reservation.objects.filter(pk=r2.pk).update(pickup_deadline=timezone.now() - timedelta(minutes=1))
+    assert services.suresi_dolanlari_kapat() == 1
+    r2.refresh_from_db()
+    copy.refresh_from_db()
+    assert r2.status == Reservation.Status.SURESI_DOLDU
+    assert copy.status == Copy.Status.MUSAIT
+
+
+def test_reservation_reads_dynamic_settings_from_y1():
+    from yonetim.services import ayar_guncelle
+
+    ayar_guncelle({"max_active_reservations": "1", "reservation_pickup_days": "5"})
+    c, member = member_client()
+    b1 = borrowed_book("K1")
+    b2 = borrowed_book("K2")
+    assert c.post(URL, {"book": b1.id}, format="json").status_code == 201
+    # Yeni limit 1 -> ikinci rezervasyon reddedilir
+    r = c.post(URL, {"book": b2.id}, format="json")
+    assert r.status_code == 400 and "En fazla 1" in r.data["detail"]
+
+    # Alma suresi 5 gun olmali
+    ready = services.siradakine_ayir(b1.copies.get())
+    assert timezone.now() + timedelta(days=4) < ready.pickup_deadline <= timezone.now() + timedelta(days=5)

@@ -7,3 +7,5 @@ Faker>=30
 numpy>=2
 scipy>=1.13
 pandas>=2.2
+# Rapor ve audit log PDF disa aktarma (RP-5, Y-3)
+reportlab>=4
