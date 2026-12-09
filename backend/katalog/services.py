@@ -1,10 +1,12 @@
-"""Nusha servis fonksiyonlari (N-1, N-2). Nusha durumu yalnizca buradan degisir.
+"""Nusha servis fonksiyonlari (N-1..N-4). Nusha durumu yalnizca buradan degisir.
 
 Diger moduller (odunc, rezervasyon) nusha durumunu bu fonksiyonlarla degistirir.
 """
+from django.db import transaction
 from django.utils import timezone
 
 from config.api import IsKuraliHatasi
+from yonetim.services import audit_yaz
 
 from .models import Copy
 
@@ -28,15 +30,17 @@ def sonraki_barkod():
     return f"{BARCODE_PREFIX}{int(last[len(BARCODE_PREFIX):]) + 1 if last else 1:06d}"
 
 
-def nusha_ekle(book, barcode="", acquired_date=None):
+def nusha_ekle(book, barcode="", acquired_date=None, user=None):
     """N-1: Kitaba barkodlu nusha ekler; barkod verilmezse siradaki uretilir."""
     if not book.is_active:
         raise IsKuraliHatasi("Hizmet dışı kitaba nüsha eklenemez.")
-    return Copy.objects.create(
+    copy = Copy.objects.create(
         book=book,
         barcode=barkod_normalize(barcode) or sonraki_barkod(),
         acquired_date=acquired_date or timezone.localdate(),
     )
+    audit_yaz("NUSHA_EKLENDI", "Copy", copy.pk, user=user, detail=f"{copy.barcode} ({book.title})")
+    return copy
 
 
 def durum_degistir(copy, beklenen, yeni):
@@ -46,3 +50,176 @@ def durum_degistir(copy, beklenen, yeni):
     if not Copy.objects.filter(pk=copy.pk, status__in=beklenen).update(status=yeni):
         raise DurumHatasi(f"{copy.barcode} nüshası beklenen durumda değil.")
     copy.status = yeni
+
+
+def _ayrilmis_rezervasyonu_siraya_al(copy):
+    """Ayrilmis nusha kayip/hasarli/hizmet disi olursa Hazir rezervasyon siradaki yerini koruyarak Bekliyor'a doner."""
+    from rezervasyon.models import Reservation
+
+    Reservation.objects.filter(copy=copy, status=Reservation.Status.HAZIR).update(
+        status=Reservation.Status.BEKLIYOR,
+        copy=None,
+        pickup_deadline=None,
+    )
+
+
+@transaction.atomic
+def kayip_bildir(copy, user=None, today=None):
+    """N-3 (10.3): Aktif oduncteki nusha kayip bildirilirse odunc ve nusha Kayip olur;
+    o gune kadar biriken gecikme cezasi ve kayip bedeli ayri cezalar olarak yazilir.
+    Raftaki (Musait/Ayrildi/Hasarli) nusha da kayip bildirilebilir."""
+    from ceza import services as ceza_servis
+    from ceza.models import Fine
+    from odunc.models import Loan
+
+    today = today or timezone.localdate()
+    copy.refresh_from_db(fields=["status"])
+    eski = copy.status
+
+    if eski in (Copy.Status.KAYIP, Copy.Status.HIZMET_DISI):
+        raise DurumHatasi(f"{copy.barcode} nüshası zaten {copy.get_status_display().lower()}.")
+
+    fines = []
+    if eski == Copy.Status.ODUNCTE:
+        loan = Loan.objects.active().select_related("member").filter(copy=copy).first()
+        if loan is None:
+            raise DurumHatasi(f"{copy.barcode} için aktif ödünç kaydı bulunamadı.")
+        if not Loan.objects.filter(pk=loan.pk, status=Loan.Status.AKTIF).update(status=Loan.Status.KAYIP):
+            raise DurumHatasi("Ödünç kaydı bu arada değişti; tekrar deneyin.")
+        loan.status = Loan.Status.KAYIP
+        durum_degistir(copy, [Copy.Status.ODUNCTE], Copy.Status.KAYIP)
+        late_fine = ceza_servis.gecikme_cezasi_olustur(loan, today=today)
+        if late_fine is not None:
+            fines.append(late_fine)
+        fines.append(ceza_servis.kayip_hasar_cezasi_olustur(loan, Fine.Type.KAYIP, today=today))
+        detail = f"{copy.barcode}: Ödünçte → Kayıp (ödünç #{loan.pk}, {len(fines)} ceza)"
+    else:
+        if eski == Copy.Status.AYRILDI:
+            _ayrilmis_rezervasyonu_siraya_al(copy)
+        durum_degistir(copy, [Copy.Status.MUSAIT, Copy.Status.AYRILDI, Copy.Status.HASARLI], Copy.Status.KAYIP)
+        detail = f"{copy.barcode}: {Copy.Status(eski).label} → Kayıp"
+
+    audit_yaz("NUSHA_KAYIP", "Copy", copy.pk, user=user, detail=detail)
+    return copy, fines
+
+
+@transaction.atomic
+def bulundu_bildir(copy, user=None, today=None):
+    """N-3 (10.3): Kayip nusha bulunursa Musait olur ya da siradaki rezervasyona ayrilir.
+    Odenmemis kayip bedeli 'bulundu' gerekcesiyle iptal edilir; odenmisse iade edilmez,
+    gecikme cezasi gecerli kalir."""
+    from ceza import services as ceza_servis
+    from ceza.models import Fine
+    from odunc.models import Loan
+    from rezervasyon import services as rezervasyon_servis
+
+    today = today or timezone.localdate()
+    copy.refresh_from_db(fields=["status"])
+    if copy.status != Copy.Status.KAYIP:
+        raise DurumHatasi("Yalnızca kayıp nüsha için bulundu işlemi yapılabilir.")
+
+    durum_degistir(copy, [Copy.Status.KAYIP], Copy.Status.MUSAIT)
+
+    cancelled_count = 0
+    lost_loan = Loan.objects.filter(copy=copy, status=Loan.Status.KAYIP).order_by("-loan_date", "-id").first()
+    if lost_loan is not None:
+        unpaid_lost = Fine.objects.filter(
+            loan=lost_loan, type=Fine.Type.KAYIP, status=Fine.Status.ODENMEDI
+        )
+        for fine in unpaid_lost:
+            ceza_servis.iptal_et(fine, "bulundu", today=today)
+            cancelled_count += 1
+
+    reserved = rezervasyon_servis.siradakine_ayir(copy)
+    copy.refresh_from_db(fields=["status"])
+    hedef_label = copy.get_status_display()
+    ek = f", {cancelled_count} kayıp cezası iptal" if cancelled_count else ""
+    audit_yaz("NUSHA_BULUNDU", "Copy", copy.pk, user=user, detail=f"{copy.barcode}: Kayıp → {hedef_label}{ek}")
+    return copy, reserved
+
+
+@transaction.atomic
+def hasar_bildir(copy, user=None, today=None, loan=None):
+    """N-3 (10.3): Iade sirasinda hasar tespit edilirse odunc iade edilir, nusha Hasarli olur,
+    gecikme varsa gecikme cezasi ve hasar bedeli yazilir. Raftaki nusha da hasarli isaretlenebilir."""
+    from ceza import services as ceza_servis
+    from ceza.models import Fine
+    from odunc.models import Loan
+
+    today = today or timezone.localdate()
+    copy.refresh_from_db(fields=["status"])
+    eski = copy.status
+
+    if eski in (Copy.Status.HASARLI, Copy.Status.KAYIP, Copy.Status.HIZMET_DISI):
+        raise DurumHatasi(f"{copy.barcode} nüshası şu durumda hasarlı bildirilemez ({copy.get_status_display()}).")
+
+    fines = []
+    if eski == Copy.Status.ODUNCTE:
+        active_loan = Loan.objects.active().select_related("member").filter(copy=copy).first()
+        if active_loan is None:
+            raise DurumHatasi(f"{copy.barcode} için aktif ödünç kaydı bulunamadı.")
+        if not Loan.objects.filter(pk=active_loan.pk, status=Loan.Status.AKTIF).update(
+            status=Loan.Status.IADE_EDILDI, return_date=today
+        ):
+            raise DurumHatasi("Ödünç kaydı bu arada değişti; tekrar deneyin.")
+        active_loan.refresh_from_db()
+        durum_degistir(copy, [Copy.Status.ODUNCTE], Copy.Status.HASARLI)
+        if active_loan.return_date > active_loan.due_date:
+            late_fine = ceza_servis.gecikme_cezasi_olustur(active_loan, today=today)
+            if late_fine is not None:
+                fines.append(late_fine)
+        fines.append(ceza_servis.kayip_hasar_cezasi_olustur(active_loan, Fine.Type.HASAR, today=today))
+        detail = f"{copy.barcode}: Ödünçte → Hasarlı (ödünç #{active_loan.pk}, {len(fines)} ceza)"
+    else:
+        if eski == Copy.Status.AYRILDI:
+            _ayrilmis_rezervasyonu_siraya_al(copy)
+        durum_degistir(copy, [Copy.Status.MUSAIT, Copy.Status.AYRILDI], Copy.Status.HASARLI)
+        if loan is not None:
+            if loan.copy_id != copy.pk:
+                raise IsKuraliHatasi("Seçilen ödünç kaydı bu nüshaya ait değil.")
+            fines.append(ceza_servis.kayip_hasar_cezasi_olustur(loan, Fine.Type.HASAR, today=today))
+        detail = f"{copy.barcode}: {Copy.Status(eski).label} → Hasarlı"
+
+    audit_yaz("NUSHA_HASARLI", "Copy", copy.pk, user=user, detail=detail)
+    return copy, fines
+
+
+@transaction.atomic
+def onarildi_bildir(copy, user=None):
+    """Hasarli nusha onarilinca tekrar dolasima alinir (Musait ya da siradaki rezervasyona Ayrildi)."""
+    from rezervasyon import services as rezervasyon_servis
+
+    copy.refresh_from_db(fields=["status"])
+    if copy.status != Copy.Status.HASARLI:
+        raise DurumHatasi("Yalnızca hasarlı nüsha onarıldı olarak işaretlenebilir.")
+    durum_degistir(copy, [Copy.Status.HASARLI], Copy.Status.MUSAIT)
+    reserved = rezervasyon_servis.siradakine_ayir(copy)
+    copy.refresh_from_db(fields=["status"])
+    audit_yaz("NUSHA_ONARILDI", "Copy", copy.pk, user=user, detail=f"{copy.barcode}: Hasarlı → {copy.get_status_display()}")
+    return copy, reserved
+
+
+@transaction.atomic
+def hizmet_disi_birak(copy, user=None):
+    """N-4: Nushayi kalici olarak hizmet disi birakir (silme yok; odunc gecmisi korunur)."""
+    copy.refresh_from_db(fields=["status"])
+    eski = copy.status
+    if eski == Copy.Status.ODUNCTE:
+        raise DurumHatasi("Ödünçteki nüsha hizmet dışı bırakılamaz; önce iade alınmalı ya da kayıp bildirilmeli.")
+    if eski == Copy.Status.HIZMET_DISI:
+        raise DurumHatasi("Bu nüsha zaten hizmet dışı.")
+    if eski == Copy.Status.AYRILDI:
+        _ayrilmis_rezervasyonu_siraya_al(copy)
+    durum_degistir(
+        copy,
+        [Copy.Status.MUSAIT, Copy.Status.HASARLI, Copy.Status.KAYIP, Copy.Status.AYRILDI],
+        Copy.Status.HIZMET_DISI,
+    )
+    audit_yaz(
+        "NUSHA_HIZMET_DISI",
+        "Copy",
+        copy.pk,
+        user=user,
+        detail=f"{copy.barcode}: {Copy.Status(eski).label} → Hizmet dışı",
+    )
+    return copy

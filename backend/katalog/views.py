@@ -1,8 +1,10 @@
 from django.db.models import Count, Q
 from rest_framework import filters, mixins, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from config.api import filter_params
+from kimlik.permissions import IsStaff
 
 from .models import Author, Book, Category, Copy, Publisher
 from .permissions import IsStaffOrReadOnly, is_staff_user
@@ -70,8 +72,8 @@ class BookViewSet(viewsets.ModelViewSet):
 
 
 class CopyViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.ReadOnlyModelViewSet):
-    """N-1 barkodlu nusha ekleme, N-2 nusha durum takibi (?book=, ?status=, ?search=barkod).
-    Silme yok: hizmet disi birakma N-4 ile servis katmanindan yapilacak."""
+    """N-1 barkodlu nusha ekleme, N-2 durum takibi (?book=, ?status=, ?search=barkod),
+    N-3 kayip/hasar/bulundu/onarildi, N-4 hizmet disi birakma."""
 
     serializer_class = CopySerializer
     permission_classes = [IsStaffOrReadOnly]
@@ -84,4 +86,46 @@ class CopyViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, viewsets.Rea
 
     def perform_create(self, serializer):
         d = serializer.validated_data
-        serializer.instance = services.nusha_ekle(d["book"], d.get("barcode", ""), d.get("acquired_date"))
+        serializer.instance = services.nusha_ekle(
+            d["book"], d.get("barcode", ""), d.get("acquired_date"), user=self.request.user
+        )
+
+    @action(detail=True, methods=["post"], permission_classes=[IsStaff], url_path="kayip")
+    def kayip(self, request, pk=None):
+        copy, fines = services.kayip_bildir(self.get_object(), user=request.user)
+        data = self.get_serializer(copy).data
+        data["created_fines"] = [{"id": f.id, "type": f.type, "amount": str(f.amount)} for f in fines]
+        return Response(data)
+
+    @action(detail=True, methods=["post"], permission_classes=[IsStaff], url_path="bulundu")
+    def bulundu(self, request, pk=None):
+        copy, reserved = services.bulundu_bildir(self.get_object(), user=request.user)
+        data = self.get_serializer(copy).data
+        data["assigned_reservation_id"] = reserved.id if reserved else None
+        return Response(data)
+
+    @action(detail=True, methods=["post"], permission_classes=[IsStaff], url_path="hasar")
+    def hasar(self, request, pk=None):
+        loan = None
+        if loan_id := request.data.get("loan"):
+            from odunc.models import Loan
+
+            loan = Loan.objects.filter(pk=loan_id).first()
+            if loan is None:
+                return Response({"loan": ["Ödünç kaydı bulunamadı."]}, status=status.HTTP_400_BAD_REQUEST)
+        copy, fines = services.hasar_bildir(self.get_object(), user=request.user, loan=loan)
+        data = self.get_serializer(copy).data
+        data["created_fines"] = [{"id": f.id, "type": f.type, "amount": str(f.amount)} for f in fines]
+        return Response(data)
+
+    @action(detail=True, methods=["post"], permission_classes=[IsStaff], url_path="onarildi")
+    def onarildi(self, request, pk=None):
+        copy, reserved = services.onarildi_bildir(self.get_object(), user=request.user)
+        data = self.get_serializer(copy).data
+        data["assigned_reservation_id"] = reserved.id if reserved else None
+        return Response(data)
+
+    @action(detail=True, methods=["post"], permission_classes=[IsStaff], url_path="hizmet-disi")
+    def hizmet_disi(self, request, pk=None):
+        copy = services.hizmet_disi_birak(self.get_object(), user=request.user)
+        return Response(self.get_serializer(copy).data)
