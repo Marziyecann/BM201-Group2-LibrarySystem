@@ -7,12 +7,15 @@ import { AuditLogsPage } from "@/pages/AuditLogsPage";
 import { BookDetailPage } from "@/pages/BookDetailPage";
 import { CatalogPage } from "@/pages/CatalogPage";
 import { CopiesPage } from "@/pages/CopiesPage";
+import { FinesPage } from "@/pages/FinesPage";
 import { HomePage, NotFoundPage } from "@/pages/HomePage";
 import { LoansPage } from "@/pages/LoansPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { MembersPage } from "@/pages/MembersPage";
 import { ModelStatusPage } from "@/pages/ModelStatusPage";
 import { MyLoansPage } from "@/pages/MyLoansPage";
+import { NotificationsPage } from "@/pages/NotificationsPage";
+import { RecommendationsPage } from "@/pages/RecommendationsPage";
 import { ReportsPage } from "@/pages/ReportsPage";
 import { ReservationsPage } from "@/pages/ReservationsPage";
 import { RulesPage } from "@/pages/RulesPage";
@@ -34,6 +37,9 @@ export const router = createBrowserRouter([
           { path: "asistan", element: <AssistantPage /> },
           { path: "kurallar", element: <RulesPage /> },
           { path: "rezervasyonlar", element: <ReservationsPage /> },
+          { path: "oneriler", element: <RecommendationsPage /> },
+          { path: "cezalar", element: <FinesPage /> },
+          { path: "bildirimler", element: <NotificationsPage /> },
           {
             element: <RequireRole roles={["Admin", "Kütüphaneci"]} />,
             children: [
