@@ -55,14 +55,14 @@ class FineViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=True, methods=["post"], permission_classes=[IsStaff])
     def tahsil(self, request, pk=None):
-        fine = services.tahsil_et(self.get_object())
+        fine = services.tahsil_et(self.get_object(), user=request.user)
         return Response(FineSerializer(fine).data)
 
     @action(detail=True, methods=["post"], permission_classes=[IsAdmin])
     def iptal(self, request, pk=None):
         data = CancelSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        fine = services.iptal_et(self.get_object(), data.validated_data["reason"])
+        fine = services.iptal_et(self.get_object(), data.validated_data["reason"], user=request.user)
         return Response(FineSerializer(fine).data)
 
     @action(detail=False, methods=["get"])
@@ -84,7 +84,7 @@ class FineViewSet(viewsets.ReadOnlyModelViewSet):
             "unpaid_fines": unpaid,
             "accrued_late_fees": accrued,
             "total": unpaid + accrued,
-            "limit": services.BORC_LIMITI,
+            "limit": services.borc_limiti(),
             "status": member.status,
             "suspension_reason": member.suspension_reason,
         })

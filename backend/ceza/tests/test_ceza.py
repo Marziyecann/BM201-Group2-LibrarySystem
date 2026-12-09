@@ -10,6 +10,7 @@ from ceza.models import Fine
 from katalog.models import Book, Copy
 from odunc.models import Loan
 from uyelik.models import Member
+from yonetim.models import AuditLog, Setting
 
 pytestmark = pytest.mark.django_db
 URL = "/api/ceza/"
@@ -139,6 +140,49 @@ def test_iptal_gerekce_ister_ve_odenmis_ceza_iptal_edilmez(member):
         services.iptal_et(fine, "Yanlış kayıt", TODAY)
 
 
+# --------------------------------------------------------------------------- Y-1 ayarlar, Y-2 audit log
+def ayarla(key, value):
+    Setting.objects.update_or_create(key=key, defaults={"value": value})
+
+
+def test_ceza_tutarlari_ayarlardan_okunur(member):
+    ayarla("daily_late_fee", "3")
+    ayarla("max_late_fee", "12")
+    ayarla("lost_or_damaged_fee", "150")
+    assert services.gecikme_tutari(make_loan(member, due=TODAY - timedelta(days=2)), TODAY) == Decimal(6)
+    assert services.gecikme_tutari(make_loan(member, due=TODAY - timedelta(days=10)), TODAY) == Decimal(12)
+    assert services.biriken_gecikme(member, TODAY) == Decimal(18)
+    loan = make_loan(member, due=TODAY + timedelta(days=5))
+    assert services.kayip_hasar_cezasi_olustur(loan, Fine.Type.KAYIP, TODAY).amount == Decimal(150)
+
+
+def test_borc_limiti_ayardan_okunur(member):
+    ayarla("debt_limit", "10")
+    services.gecikme_cezasi_olustur(make_loan(member, due=date(2026, 11, 1), returned=date(2026, 11, 6)), TODAY)
+    member.refresh_from_db()
+    assert member.status == Member.Status.ASKIDA  # 10 TL borc, limit 10
+
+
+def test_kayip_bedeli_sifirsa_anlasilir_hata(member):
+    ayarla("lost_or_damaged_fee", "0")
+    with pytest.raises(services.CezaHatasi):
+        services.kayip_hasar_cezasi_olustur(make_loan(member, due=TODAY), Fine.Type.HASAR, TODAY)
+
+
+def test_askiya_alma_ve_aktiflesme_audit_loga_yazilir(member):
+    loan = make_loan(member, due=date(2026, 10, 1), returned=date(2026, 11, 1))  # 60 TL
+    fine = services.gecikme_cezasi_olustur(loan, TODAY)
+    services.tahsil_et(fine, TODAY)
+    actions = list(AuditLog.objects.filter(entity="Member", entity_id=str(member.pk))
+                   .order_by("id").values_list("action", "user"))
+    assert actions == [("UYE_ASKIYA_ALINDI", None), ("UYE_AKTIFLESTI", None)]
+
+
+def test_limit_degismeyince_audit_yazilmaz(member):
+    services.gecikme_cezasi_olustur(make_loan(member, due=date(2026, 11, 1), returned=date(2026, 11, 3)), TODAY)
+    assert not AuditLog.objects.filter(entity="Member").exists()
+
+
 # --------------------------------------------------------------------------- API ve yetki
 @pytest.fixture
 def uye_ve_ceza(api_client):
@@ -183,6 +227,8 @@ def test_kutuphaneci_tahsil_eder_ve_filtreler(api_client, uye_ve_ceza):
     assert r.status_code == 200 and r.data["status"] == "ODENDI"
     assert staff.post(f"{URL}{theirs.id}/tahsil/").status_code == 400  # ikinci tahsilat: is kurali
     assert staff.post(f"{URL}{mine.id}/iptal/", {"reason": "x"}).status_code == 403  # iptal yalnizca Admin
+    log = AuditLog.objects.get(action="CEZA_TAHSIL_EDILDI")
+    assert log.entity == "Fine" and log.entity_id == str(theirs.id) and log.user == staff.user
 
 
 def test_admin_gerekceyle_iptal_eder(api_client, uye_ve_ceza):
@@ -191,6 +237,8 @@ def test_admin_gerekceyle_iptal_eder(api_client, uye_ve_ceza):
     assert admin.post(f"{URL}{mine.id}/iptal/", {}).status_code == 400
     r = admin.post(f"{URL}{mine.id}/iptal/", {"reason": "Kitap kütüphanede bulundu"})
     assert r.status_code == 200 and r.data["status"] == "IPTAL" and r.data["cancel_reason"]
+    log = AuditLog.objects.get(action="CEZA_IPTAL_EDILDI")
+    assert log.entity_id == str(mine.id) and log.user == admin.user and "Kitap kütüphanede bulundu" in log.detail
 
 
 def test_personel_borc_icin_uye_secmeli(api_client, uye_ve_ceza):
@@ -198,3 +246,9 @@ def test_personel_borc_icin_uye_secmeli(api_client, uye_ve_ceza):
     staff = api_client("Kütüphaneci")
     assert staff.get(f"{URL}borc/").status_code == 400
     assert staff.get(f"{URL}borc/", {"member": me.id}).data["total"] == Decimal(4)
+
+
+def test_borc_ozeti_limiti_ayardan_gosterir(uye_ve_ceza):
+    client, _, _, _ = uye_ve_ceza
+    ayarla("debt_limit", "75")
+    assert client.get(f"{URL}borc/").data["limit"] == Decimal(75)
