@@ -193,3 +193,24 @@ def test_model_dosyasi_yoksa_gece_bir_kez_egitir(kutuphane, oneri_model_klasoru)
         p.unlink()
     als_run, _ = services.onerileri_yenile()
     assert als_run.version == 2 and als_run.metrics["decision"] == "Zorla aktif yapıldı."
+
+
+def test_bozuk_model_dosyasinda_gece_yeniden_egitir(kutuphane, oneri_model_klasoru):
+    services.yeniden_egit()
+    (oneri_model_klasoru / "als_v1.npz").write_bytes(b"PK\x03\x04bozuk")
+    als_run, _ = services.onerileri_yenile()
+    assert als_run.version == 2 and Recommendation.objects.filter(model_run=als_run).exists()
+
+
+def test_dogrulama_kumesi_bossa_karsilastirmadan_aktif_yapar():
+    """Her uyenin tek oduncu var: temporal_split hepsini teste ayirir, dogrulama bos kalir."""
+    day = timezone.localdate() - timedelta(days=30)
+    for i in range(1, 4):
+        book = Book.objects.create(title=f"K{i}")
+        copy = Copy.objects.create(book=book, barcode=f"KB{i:06d}")
+        Loan.objects.create(copy=copy, member=Member.objects.create(name=f"U{i}"), loan_date=day,
+                            due_date=day + timedelta(days=14), return_date=day + timedelta(days=3),
+                            status=Loan.Status.IADE_EDILDI)
+    services.yeniden_egit()
+    als_run, _ = services.yeniden_egit()
+    assert als_run.is_active and als_run.metrics["val"] is None and "boş" in als_run.metrics["decision"]

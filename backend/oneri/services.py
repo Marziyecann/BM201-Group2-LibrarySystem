@@ -15,6 +15,7 @@ Model yasam dongusu (7.5):
 """
 import logging
 import sys
+import zipfile
 from datetime import timedelta
 from pathlib import Path
 
@@ -135,7 +136,7 @@ def _aktif_model_yukle(run, books, degerlendirme=False):
     path = _model_klasoru() / (run.artifact.replace(".npz", "_eval.npz") if degerlendirme else run.artifact)
     try:
         model, model_books = recommender.load_model(path)
-    except (OSError, KeyError, ValueError):
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile):
         logger.warning("Model dosyasi okunamadi: %s", path)
         return None
     return recommender.reindex_items(model, model_books, books)
@@ -176,14 +177,17 @@ def yeniden_egit(zorla=False):
     runs, degisti = {}, False
     for name, (cls, params) in MODEL_SINIFLARI.items():
         aday = cls(**params).fit(x_train)
-        val_metrics = recommender.evaluate_model(aday, hepsi, x_train, truth)
         aktif = ModelRun.objects.filter(model_name=name, is_active=True).first()
-        aktif_ndcg = None
-        if (yuklenen := _aktif_model_yukle(aktif, inter.books, degerlendirme=True)) is not None:
-            aktif_ndcg = recommender.evaluate_model(*yuklenen, x_train, truth)["ndcg@10"]
+        val_metrics, aktif_ndcg = None, None
+        if truth:  # her uyenin tek-iki oduncu varsa dogrulama kumesi bos kalir; metrik NaN olur
+            val_metrics = recommender.evaluate_model(aday, hepsi, x_train, truth)
+            if (yuklenen := _aktif_model_yukle(aktif, inter.books, degerlendirme=True)) is not None:
+                aktif_ndcg = recommender.evaluate_model(*yuklenen, x_train, truth)["ndcg@10"]
 
         if zorla:
             karar = "Zorla aktif yapıldı."
+        elif val_metrics is None:
+            karar = "Doğrulama kümesi boş (üyelerin ödünç sayısı az); karşılaştırma yapılmadı, aktif yapıldı."
         elif aktif_ndcg is None:
             karar = "Karşılaştırılacak aktif model yok; aktif yapıldı."
         elif val_metrics["ndcg@10"] >= aktif_ndcg:
