@@ -21,6 +21,7 @@ cd backend && pytest                          # backend testleri
 pytest -p no:django ml/tests                  # ML testleri (repo kökünden)
 python ml/training/train_recommender.py       # öneri modeli karşılaştırması -> ml/results/
 python manage.py refresh_recommendations | update_suspensions   # gece komutları
+python manage.py retrain [--zorla]                                # haftalık öneri modeli eğitimi (7.5)
 ```
 
 ## Sahiplik (Tablo 10) ve çalışma kuralları (12.3)
@@ -58,6 +59,6 @@ python manage.py refresh_recommendations | update_suspensions   # gece komutlar�
 | Nüsha sayısı (7.1 adım 6) | Popülerliğe göre 3/2/1 | En az, aynı anda açık ödünç sayısı kadar | Enes, PR #6 |
 | ALS kütüphanesi (6.1) | `implicit` | numpy ile yazıldı; `implicit` Windows Uygulama Denetimi tarafından engellendi | Taha, milestone |
 | Ana öneri modeli (7.3) | ALS | Test kümesinde item-kNN daha iyi (NDCG@10 0,102 / 0,087); hangi modelin kullanılacağına ekip karar verecek | `ml/results/` |
-| Yeniden eğitim (7.5) | Haftalık retrain, gece aktif modelle hesap | Şimdilik `refresh_recommendations` her gece yeniden eğitiyor (~9 sn); retrain 3. haftada | Taha |
+| Yeniden eğitim (7.5) | Haftalık retrain, gece aktif modelle hesap | Plandaki gibi. Ek olarak her sürüm iki dosya: yalnızca eğitim kısmıyla eğitilen değerlendirme modeli (karşılaştırmada sızıntı olmasın diye) ve tüm ödünçlerle eğitilen yayın modeli; gece üye vektörleri fold-in ile güncel ödünçlerden hesaplanır | Taha |
 | Python | 3.12 | Eğitim bilgisayarında 3.13 ile test edildi | – |
 | Rapor örneği | "1984 müsait mi?" | 1984 alt kümede yok | Enes |

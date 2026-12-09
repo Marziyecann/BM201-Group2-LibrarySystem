@@ -138,7 +138,8 @@ Rol ve yetki için ortak sınıflar `kimlik/permissions.py` (`IsAdmin`, `IsStaff
 ## Gece komutları ve öneri modeli
 
 ```bash
-python manage.py refresh_recommendations   # ALS + item-kNN'i ödünç verisiyle eğitir, öneri tablolarını yazar (~10 sn)
+python manage.py refresh_recommendations   # gece: aktif modellerle öneri ve benzer kitap tablolarını yazar (~2 sn; model yoksa bir kez eğitir)
+python manage.py retrain                    # haftalık: ALS + item-kNN'i yeniden eğitir, doğrulamada aktif modelden kötü değilse aktif yapar (~20 sn)
 python manage.py update_suspensions        # borcu limite ulaşan üyeyi askıya alır, düşeni aktifleştirir
 python manage.py expire_reservations       # alma süresi dolan Hazır rezervasyonları kapatır, nüshayı sıradakine ayırır (R-4)
 python ml/training/train_recommender.py     # öneri modeli karşılaştırması -> ml/results/recommender_comparison.md

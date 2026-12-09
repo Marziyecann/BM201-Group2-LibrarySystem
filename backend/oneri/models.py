@@ -16,6 +16,8 @@ class ModelRun(models.Model):
     params = models.JSONField(default=dict)
     metrics = models.JSONField(default=dict)
     is_active = models.BooleanField(default=False)
+    # Yayin modeli dosyasi (ml/artifacts/oneri altinda); degerlendirme modeli ayni adin _eval ekli halidir.
+    artifact = models.CharField(max_length=100, blank=True)
 
     class Meta:
         ordering = ["-trained_at", "-id"]
