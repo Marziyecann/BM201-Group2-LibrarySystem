@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router";
 
 import { ErrorAlert, Pager, TemporaryPassword } from "@/components/feedback";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +15,8 @@ import { formatDate } from "@/lib/utils";
 type MemberForm = { name: string; email: string; phone: string };
 const EMPTY: MemberForm = { name: "", email: "", phone: "" };
 
-/** U-1 uye kaydi + giris hesabi, U-2 arama ve duzenleme, U-3 elle askiya alma / aktiflestirme. */
+/** U-1 uye kaydi + giris hesabi, U-2 arama ve duzenleme, U-3 elle askiya alma / aktiflestirme.
+ * Uyenin adina tiklaninca U-4 detay ekrani (/uyeler/:id) acilir. */
 export function MembersPage() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
@@ -166,7 +168,11 @@ export function MembersPage() {
               {list.data?.results.map((m) => (
                 <tr key={m.id}>
                   <Td className="tabular-nums text-muted-foreground">{m.id}</Td>
-                  <Td className="font-medium">{m.name}</Td>
+                  <Td className="font-medium">
+                    <Link className="text-primary underline" to={`/uyeler/${m.id}`}>
+                      {m.name}
+                    </Link>
+                  </Td>
                   <Td>{m.email || "—"}</Td>
                   <Td>{m.phone || "—"}</Td>
                   <Td>

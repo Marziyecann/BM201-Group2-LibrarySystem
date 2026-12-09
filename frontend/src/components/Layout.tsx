@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useNavigate } from "react-router";
 
 import { hasRole, useLogout, useMe } from "@/auth/auth";
 import { AssistantWidget } from "@/components/AssistantWidget";
@@ -14,7 +14,10 @@ export const NAV: { to: string; label: string; roles: Role[] }[] = [
   { to: "/asistan", label: "Asistan", roles: ["Admin", "Kütüphaneci", "Üye"] },
   { to: "/kurallar", label: "Kurallar", roles: ["Admin", "Kütüphaneci", "Üye"] },
   { to: "/nushalar", label: "Nüshalar", roles: ["Admin", "Kütüphaneci"] },
-  { to: "/odunc", label: "Ödünç ve iade", roles: ["Admin", "Kütüphaneci"] },
+  { to: "/hizli-islem", label: "Hızlı ödünç/iade", roles: ["Admin", "Kütüphaneci"] },
+  { to: "/odunc", label: "Ödünç kayıtları", roles: ["Admin", "Kütüphaneci"] },
+  { to: "/gecikenler", label: "Geciken ödünçler", roles: ["Admin", "Kütüphaneci"] },
+  { to: "/profil", label: "Profilim", roles: ["Üye"] },
   { to: "/oduncler", label: "Ödünçlerim", roles: ["Üye"] },
   { to: "/uyeler", label: "Üyeler", roles: ["Admin", "Kütüphaneci"] },
   { to: "/rezervasyonlar", label: "Rezervasyonlar", roles: ["Admin", "Kütüphaneci", "Üye"] },
@@ -62,11 +65,15 @@ export function Layout() {
           <span className="text-muted-foreground">
             {me?.member?.name ?? me?.username} · {me?.roles.join(", ")}
           </span>
+          <Link className="text-primary underline" to="/parola">
+            Parola
+          </Link>
           <Button variant="outline" size="sm" onClick={() => logout.mutate(undefined, { onSettled: () => navigate("/giris") })}>
             Çıkış
           </Button>
         </header>
-        <main className="mx-auto grid max-w-6xl gap-6 px-6 py-6">
+        {/* grid-cols-1 = minmax(0, 1fr): genis tablolar sayfayi tasirmaz, kendi icinde kayar */}
+        <main className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-6 py-6">
           <Outlet />
         </main>
         <AssistantWidget />

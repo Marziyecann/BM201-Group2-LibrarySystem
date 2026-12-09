@@ -1,4 +1,4 @@
-/** Backend serializer'larinin karsiligi (kimlik, uyelik, odunc, nusha, rezervasyon, yonetim, rapor). */
+/** Backend serializer'larinin karsiligi (kimlik, uyelik, odunc, ceza, nusha, rezervasyon, yonetim, rapor). */
 export type Role = "Admin" | "Kütüphaneci" | "Üye";
 
 export type Me = {
@@ -9,6 +9,8 @@ export type Me = {
   last_name: string;
   roles: Role[];
   member: { id: number; name: string; status: "AKTIF" | "ASKIDA" } | null;
+  /** K-4: gecici parolayla acilan hesap, parolasini degistirene kadar true. */
+  must_change_password: boolean;
 };
 
 export type Staff = {
@@ -55,6 +57,31 @@ export type Loan = {
   status_display: string;
   is_overdue: boolean;
 };
+
+/** O-2 / O-5 iade yaniti: yazilan gecikme cezasi ve nushanin ayrildigi rezervasyon. */
+export type ReturnResult = Loan & {
+  late_fee: string | null;
+  reserved_for: { id: number; member: number; member_name: string } | null;
+};
+
+/** O-4 geciken odunc satiri. */
+export type OverdueLoan = Loan & {
+  days_overdue: number;
+  accrued_fee: string;
+  member_phone: string;
+  member_email: string;
+};
+
+/** U-4 / U-5 uye ozeti. Tutarlar "26.00" biciminde metin. */
+export type MemberSummary = {
+  loans: { total: number; active: number; overdue: number; returned: number; lost: number; max_active: number };
+  debt: { unpaid_fines: string; accrued_late_fees: string; total: string; limit: string };
+  can_borrow: boolean;
+  blockers: string[];
+};
+
+/** U-5 uyenin kendi profili (/api/uyelik/me/). */
+export type Profile = Omit<Member, "categories" | "temporary_password"> & { category_names: string[]; summary: MemberSummary };
 
 export type BookSummary = {
   id: number;

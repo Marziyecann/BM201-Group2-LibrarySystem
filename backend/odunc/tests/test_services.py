@@ -4,6 +4,7 @@ from decimal import Decimal
 
 import pytest
 
+from ceza.models import Fine
 from katalog.models import Book, Copy
 from odunc import services
 from odunc.models import Loan
@@ -51,12 +52,29 @@ def test_check2_overdue_loan_blocks(member):
         lend(member)
 
 
-def test_check3_debt_limit(member, monkeypatch):
-    monkeypatch.setattr(services, "uye_borcu", lambda m: Decimal(50))
-    with pytest.raises(OduncHatasi, match="limit"):
+def test_check3_debt_limit(member):
+    """Borc ceza modulunden gelir (ceza.uye_borcu). Ceza dogrudan yazilir ki askiya alma (C-3) devreye
+    girmesin ve yalnizca 3. kontrol sinansin."""
+    old = lend(member, day=TODAY - timedelta(30))
+    iade_al(old, today=TODAY - timedelta(20))  # zamaninda iade: ceza yok
+    fine = Fine.objects.create(loan=old, type=Fine.Type.HASAR, amount=Decimal(50))
+    with pytest.raises(OduncHatasi, match=r"borcu \(50(\.00)? TL\) 50 TL limitine"):
         lend(member)
-    monkeypatch.setattr(services, "uye_borcu", lambda m: Decimal("49.99"))
+    Fine.objects.filter(pk=fine.pk).update(amount=Decimal("49.99"))
     lend(member)  # limitin altinda: verilir
+
+
+def test_member_blockers_list_every_failing_check(member):
+    """O-5 ekrani barkod okutulmadan once butun engelleri gosterir; odunc_ver ilkini hata yapar."""
+    assert services.uye_engelleri(member, TODAY) == []
+    lend(member, day=TODAY - timedelta(20))  # 6 gun gecikmis: biriken 12 TL, limitin altinda
+    member.status = Member.Status.ASKIDA
+    assert services.uye_engelleri(member, TODAY) == [
+        "Askıdaki üye ödünç alamaz.",
+        "Üyenin geciken ödüncü var; önce iade edilmeli.",
+    ]
+    with pytest.raises(OduncHatasi, match="Askıdaki"):
+        lend(member)
 
 
 def test_check4_at_most_five_active_loans(member):
@@ -125,14 +143,37 @@ def test_return_assigns_copy_to_next_reservation(member):
     assert (waiting.status, waiting.copy) == (Reservation.Status.HAZIR, loan.copy)
 
 
-def test_late_return_creates_late_fee(member, monkeypatch):
-    calls = []
-    monkeypatch.setattr(services, "gecikme_cezasi_olustur", calls.append)
+def test_late_return_creates_late_fee(member):
     loan = lend(member)
-    iade_al(loan, today=loan.due_date)  # son gun: gecikme yok
+    assert iade_al(loan, today=loan.due_date).late_fee is None  # son gun: gecikme yok
     loan2 = lend(member)
-    iade_al(loan2, today=loan2.due_date + timedelta(1))
-    assert [x.pk for x in calls] == [loan2.pk]
+    returned = iade_al(loan2, today=loan2.due_date + timedelta(3))
+    assert (returned.late_fee.type, returned.late_fee.amount) == (Fine.Type.GECIKME, Decimal(6))  # 3 gun x 2 TL
+    assert list(Fine.objects.values_list("loan_id", flat=True)) == [loan2.pk]
+
+
+def test_return_by_barcode(member):
+    loan = lend(member, copy=new_copy(barcode="KB000077"))
+    returned = services.barkodla_iade_al(" kb000077 ", today=TODAY + timedelta(2))
+    assert (returned.pk, returned.status, returned.reserved_for) == (loan.pk, Loan.Status.IADE_EDILDI, None)
+    with pytest.raises(OduncHatasi, match="ödünçte değil"):
+        services.barkodla_iade_al("KB000077", today=TODAY + timedelta(2))
+    with pytest.raises(OduncHatasi, match="barkodlu bir nüsha yok"):
+        services.barkodla_iade_al("YOK-1", today=TODAY)
+
+
+# --- O-4 ---------------------------------------------------------------------
+
+def test_overdue_list_oldest_first_with_days_and_fee(member):
+    b, c, d = (Member.objects.create(name=n) for n in "BCD")
+    lend(member, day=TODAY)                        # gecikmemis
+    late = lend(b, day=TODAY - timedelta(17))      # 3 gun
+    later = lend(c, day=TODAY - timedelta(60))     # 46 gun -> tavan 60 TL
+    returned = lend(d, day=TODAY - timedelta(40))
+    iade_al(returned, today=TODAY - timedelta(1))  # iade edilmis gecikenler listede yok
+    assert list(services.gecikenler(TODAY)) == [later, late]
+    assert services.gecikme_bilgisi(late, TODAY) == {"days_overdue": 3, "accrued_fee": Decimal(6)}
+    assert services.gecikme_bilgisi(later, TODAY) == {"days_overdue": 46, "accrued_fee": Decimal(60)}
 
 
 # --- O-3 ---------------------------------------------------------------------

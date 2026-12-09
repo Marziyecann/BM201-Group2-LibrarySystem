@@ -3,7 +3,8 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 # Odunc suresi (oneri raporu Tablo 9).
-# shortcut: Ayarlar tablosu (Setting, Y-1, Marziye) gelince deger oradan okunacak.
+# Seed (gecmis odunc verisi) icin Tablo 9 varsayilani. Yeni odunclerde sure Setting tablosundan
+# (loan_period_days, Y-1) okunur: odunc.services.odunc_suresi().
 LOAN_PERIOD_DAYS = 14
 
 

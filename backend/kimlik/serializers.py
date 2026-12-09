@@ -1,6 +1,7 @@
 from django.contrib.auth.models import User
 from rest_framework import serializers
 
+from . import services
 from .roles import ADMIN, STAFF_ROLES, roles_of
 
 
@@ -14,10 +15,11 @@ class MeSerializer(serializers.ModelSerializer):
 
     roles = serializers.SerializerMethodField()
     member = serializers.SerializerMethodField()
+    must_change_password = serializers.SerializerMethodField()
 
     class Meta:
         model = User
-        fields = ["id", "username", "email", "first_name", "last_name", "roles", "member"]
+        fields = ["id", "username", "email", "first_name", "last_name", "roles", "member", "must_change_password"]
 
     def get_roles(self, user):
         return roles_of(user)
@@ -27,6 +29,10 @@ class MeSerializer(serializers.ModelSerializer):
         if member is None:
             return None
         return {"id": member.id, "name": member.name, "status": member.status}
+
+    def get_must_change_password(self, user):
+        """K-4: true ise arayuz kullaniciyi parola degistirme ekranina goturur."""
+        return services.parola_degismeli(user)
 
 
 class StaffSerializer(serializers.ModelSerializer):
@@ -44,3 +50,20 @@ class StaffSerializer(serializers.ModelSerializer):
         roles = roles_of(user)
         data["role"] = ADMIN if ADMIN in roles else (roles[0] if roles else None)
         return data
+
+
+class PasswordChangeSerializer(serializers.Serializer):
+    """K-4. Kurallar (mevcut parola, dogrulayicilar) servis katmanindadir."""
+
+    old_password = serializers.CharField(trim_whitespace=False)
+    new_password = serializers.CharField(trim_whitespace=False)
+
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    uid = serializers.CharField()
+    token = serializers.CharField()
+    new_password = serializers.CharField(trim_whitespace=False)
