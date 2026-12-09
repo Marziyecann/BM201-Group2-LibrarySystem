@@ -119,7 +119,7 @@ def test_borc_askisi_ve_aktiflesme_bildirimi(uye, django_capture_on_commit_callb
     with django_capture_on_commit_callbacks(execute=True):
         fine = ceza.gecikme_cezasi_olustur(make_loan(uye, due=date(2026, 10, 1), returned=date(2026, 11, 1)), TODAY)
     n = Notification.objects.get()
-    assert n.type == Notification.Type.UYE_ASKIYA_ALINDI and "60" in n.message and "50" in n.message
+    assert n.type == Notification.Type.UYE_ASKIYA_ALINDI and "(60,00 TL) 50,00 TL limitine" in n.message
     with django_capture_on_commit_callbacks(execute=True):
         ceza.tahsil_et(fine, TODAY)
     assert list(Notification.objects.order_by("id").values_list("type", flat=True)) == [

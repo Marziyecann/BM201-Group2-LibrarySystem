@@ -7,7 +7,7 @@ Gazi Üniversitesi BM 201 dönem projesi. Django REST Framework backend, React a
 ## Yapı ve komutlar
 
 ```
-backend/   Django projesi; her modül ayrı uygulama: katalog uyelik odunc rezervasyon ceza oneri (kimlik: PR #7)
+backend/   Django projesi; her modül ayrı uygulama: katalog uyelik odunc rezervasyon ceza oneri bildirim yonetim rapor asistan (kimlik: PR #7)
 frontend/  React + TypeScript (Vite) (PR #7)
 ml/        training/ (prepare_data, recommender, train_recommender), assistant/, results/ (git'e girer),
            data/ ve artifacts/ (git'e girmez)
@@ -40,6 +40,7 @@ python manage.py refresh_recommendations | update_suspensions   # gece komutlar�
 ## Koddaki kurallar
 
 - **Katmanlar:** View'lar incedir. İş kuralları `<modul>/services.py` içindedir ve view'lar yalnızca servisleri çağırır. Modüller birbirini yalnızca servis fonksiyonları üzerinden çağırır (12.2): `katalog.services.durum_degistir`, `rezervasyon.services.siradakine_ayir/tamamla`, `ceza.services.gecikme_cezasi_olustur/uye_borcu/kayip_hasar_cezasi_olustur`, `odunc.services.odunc_ver/iade_al/sure_uzat`.
+- **Olaylar (Observer, 6.3):** Yan işler (bildirim, onerilerden çıkarma) için servis, işlem sonunda `bildirim.olaylar.yayinla(OLAY, ...)` çağırır; aboneler transaction bitince çalışır. Olaylar: `ODUNC_VERILDI(loan)`, `NUSHA_AYRILDI(reservation)`, `UYE_ASKIYA_ALINDI(member, borc, limit)`, `UYE_AKTIFLESTI(member)`. Abone `AppConfig.ready()` içinde `abone_ol` ile kaydolur; Django signals kullanılmaz.
 - **Hatalar:** Kural ihlalleri `config.api.IsKuraliHatasi`'ndan türeyen modül hatasıyla bildirilir (ör. `CezaHatasi`); API otomatik olarak 400 döner, view'da try/except yazılmaz.
 - **Durum değişikliği ve eşzamanlılık:** Durumlar koşullu `filter(...).update(...)` ile değiştirilir; etkilenen satır 0 ise işlem reddedilir (10.6). Tek aktif kayıt kuralları ayrıca koşullu `UniqueConstraint` ile korunur.
 - **Yetki:** Üye yalnızca kendi kayıtlarını görür. Bu, `get_queryset` filtresiyle sağlanır; başkasının kaydına erişen üye 404 alır (11). Personel kontrolü şimdilik `katalog.permissions.is_staff_user` ile yapılıyor, K-2 (PR #7) gelince değişecek. Liste filtreleri `config.api.filter_params` ile doğrulanır; geçersiz değer 400 döner.

@@ -97,7 +97,7 @@ Rol ve yetki için ortak sınıflar `kimlik/permissions.py` (`IsAdmin`, `IsStaff
 | `GET /api/asistan/model-durumu/` | Aktif `ModelRun` sürümleri, öneri/asistan karşılaştırma metrikleri ve eğitim geçmişi, yalnızca Admin (ML-6) |
 | `POST /api/asistan/model-durumu/yeniden-egit/` | Öneri modellerini (ALS, Item-kNN) yeniden eğitir ve audit log'a yazar, yalnızca Admin (ML-6) |
 
-## API (ceza ve öneri)
+## API (ceza, öneri ve bildirim)
 
 | Uç nokta | Açıklama |
 |---|---|
@@ -107,6 +107,9 @@ Rol ve yetki için ortak sınıflar `kimlik/permissions.py` (`IsAdmin`, `IsStaff
 | `POST /api/ceza/<id>/iptal/` | Gerekçeli iptal (`{"reason": ...}`), yalnızca Admin (C-4) |
 | `GET /api/oneri/` | "Sana önerilenler": ALS → tür tercihi → popülerlik stratejisi; personel `?member=<id>` (ML-1) |
 | `GET /api/oneri/benzer/<kitap>/` | "Bu kitabı alanlar şunları da aldı" (item-kNN) (ML-2) |
+| `GET /api/bildirim/?is_read=true\|false` | Kullanıcının kendi bildirimleri; başkasınınkine 404 (B-1) |
+| `GET /api/bildirim/okunmamis/` | Okunmamış bildirim sayısı (`{"count": n}`) |
+| `POST /api/bildirim/<id>/okundu/`, `POST /api/bildirim/hepsini_oku/` | Bildirimi ya da hepsini okundu yapar |
 
 ## API (nüsha ve rezervasyon)
 

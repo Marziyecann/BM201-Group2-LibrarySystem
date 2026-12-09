@@ -33,6 +33,11 @@ def okunmamis_sayisi(user):
 
 
 # --------------------------------------------------------------------------- olay aboneleri
+def _tl(tutar):
+    """Decimal("64.00") -> "64,00 TL" """
+    return f"{tutar:.2f} TL".replace(".", ",")
+
+
 def _tarih(d):
     if isinstance(d, datetime):
         d = timezone.localtime(d)
@@ -61,7 +66,7 @@ def nusha_ayrildi(reservation):
 def uye_askiya_alindi(member, borc, limit):
     bildirim_olustur(
         member.user, Notification.Type.UYE_ASKIYA_ALINDI,
-        f"Borcunuz ({borc} TL) {limit} TL limitine ulaştığı için üyeliğiniz askıya alındı. "
+        f"Borcunuz ({_tl(borc)}) {_tl(limit)} limitine ulaştığı için üyeliğiniz askıya alındı. "
         "Borcunuzu ödediğinizde üyeliğiniz otomatik olarak yeniden açılır.",
     )
 
