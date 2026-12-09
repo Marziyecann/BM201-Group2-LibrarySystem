@@ -2,15 +2,20 @@ import { createBrowserRouter } from "react-router";
 
 import { RequireAuth, RequireRole } from "@/auth/guards";
 import { Layout } from "@/components/Layout";
+import { AssistantPage } from "@/pages/AssistantPage";
 import { AuditLogsPage } from "@/pages/AuditLogsPage";
+import { BookDetailPage } from "@/pages/BookDetailPage";
+import { CatalogPage } from "@/pages/CatalogPage";
 import { CopiesPage } from "@/pages/CopiesPage";
-import { HomePage, ModulePlaceholder, NotFoundPage } from "@/pages/HomePage";
+import { HomePage, NotFoundPage } from "@/pages/HomePage";
 import { LoansPage } from "@/pages/LoansPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { MembersPage } from "@/pages/MembersPage";
+import { ModelStatusPage } from "@/pages/ModelStatusPage";
 import { MyLoansPage } from "@/pages/MyLoansPage";
 import { ReportsPage } from "@/pages/ReportsPage";
 import { ReservationsPage } from "@/pages/ReservationsPage";
+import { RulesPage } from "@/pages/RulesPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { StaffPage } from "@/pages/StaffPage";
 
@@ -24,7 +29,10 @@ export const router = createBrowserRouter([
         element: <Layout />,
         children: [
           { index: true, element: <HomePage /> },
-          { path: "katalog", element: <ModulePlaceholder title="Katalog" owner="Enes Tekneci" api="/api/katalog/books/?search=" /> },
+          { path: "katalog", element: <CatalogPage /> },
+          { path: "kitap/:id", element: <BookDetailPage /> },
+          { path: "asistan", element: <AssistantPage /> },
+          { path: "kurallar", element: <RulesPage /> },
           { path: "rezervasyonlar", element: <ReservationsPage /> },
           {
             element: <RequireRole roles={["Admin", "Kütüphaneci"]} />,
@@ -41,6 +49,7 @@ export const router = createBrowserRouter([
               { path: "raporlar", element: <ReportsPage /> },
               { path: "ayarlar", element: <SettingsPage /> },
               { path: "audit-log", element: <AuditLogsPage /> },
+              { path: "modeller", element: <ModelStatusPage /> },
               { path: "personel", element: <StaffPage /> },
             ],
           },

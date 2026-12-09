@@ -2,15 +2,52 @@
 
 Diger moduller (odunc, rezervasyon) nusha durumunu bu fonksiyonlarla degistirir.
 """
+from pathlib import Path
+
 from django.db import transaction
 from django.utils import timezone
 
 from config.api import IsKuraliHatasi
 from yonetim.services import audit_yaz
 
-from .models import Copy
+from .models import Book, Copy
 
 BARCODE_PREFIX = "KB"
+ALLOWED_COVER_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+MAX_COVER_SIZE_BYTES = 2 * 1024 * 1024  # 2 MB
+_TR_FOLD = str.maketrans("çğıöşü", "cgiosu")
+
+
+def turkce_kucult(text: str) -> str:
+    """Turkce karakter kurallarina gore kucuk harfe cevirir (I->ı, İ->i)."""
+    return (text or "").replace("İ", "i").replace("I", "ı").lower().strip()
+
+
+def turkce_sade(text: str) -> str:
+    """Arama icin Turkce aksanlari da sadeleştirir (UÇURTMA -> ucurtma)."""
+    return turkce_kucult(text).translate(_TR_FOLD)
+
+
+def kitap_hizmet_disi_birak(book: Book, user=None) -> Book:
+    """KT-1 / Y-2: Kitabi silmez, hizmet disi birakir ve audit log'a yazar."""
+    if book.is_active:
+        book.is_active = False
+        book.save(update_fields=["is_active"])
+        audit_yaz("KITAP_HIZMET_DISI", "Book", book.pk, user=user, detail=book.title)
+    return book
+
+
+def kitap_aktiflestir(book: Book, user=None) -> Book:
+    """KT-1 / Y-2: Hizmet disi birakilmis kitabi tekrar aktiflestirir."""
+    if not book.is_active:
+        book.is_active = True
+        book.save(update_fields=["is_active"])
+        audit_yaz("KITAP_AKTIFLESTIRILDI", "Book", book.pk, user=user, detail=book.title)
+    return book
+
+
+def kapak_uzanti_gecerli_mi(filename: str) -> bool:
+    return Path(filename).suffix.lower() in ALLOWED_COVER_EXTENSIONS
 
 
 class DurumHatasi(IsKuraliHatasi):

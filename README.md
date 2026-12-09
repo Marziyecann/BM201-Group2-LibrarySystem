@@ -81,11 +81,21 @@ Rol ve yetki için ortak sınıflar `kimlik/permissions.py` (`IsAdmin`, `IsStaff
 
 | Uç nokta | Açıklama |
 |---|---|
-| `GET /api/katalog/books/?search=` | Başlık, Türkçe başlık, yazar, ISBN ile arama (KT-3) |
-| `POST/PUT/PATCH /api/katalog/books/` | Kitap ekleme/düzenleme, yalnızca Admin/Kütüphaneci (KT-1) |
-| `DELETE /api/katalog/books/<id>/` | Silmez, hizmet dışı bırakır (KT-1) |
+| `GET /api/katalog/books/?search=` | Başlık, Türkçe başlık, yazar, ISBN ile arama; Türkçe büyük/küçük harf duyarsız (KT-3) |
+| `GET /api/katalog/books/?category=&year_min=&year_max=&available=` | Gelişmiş katalog filtreleme (KT-5) |
+| `POST/PUT/PATCH /api/katalog/books/` | Kitap ekleme/düzenleme ve kapak görseli yükleme (`cover_image`, JPG/PNG/WebP, ≤ 2 MB), yalnızca Admin/Kütüphaneci (KT-1, KT-6) |
+| `DELETE /api/katalog/books/<id>/`, `POST .../aktiflestir/`, `DELETE .../cover/` | Hizmet dışı bırakma (audit log'a yazılır), yeniden aktifleştirme, kapak kaldırma (KT-1, KT-6) |
 | `/api/katalog/authors/`, `/api/katalog/publishers/` | Yazar ve yayınevi yönetimi (KT-2) |
-| `GET /api/katalog/categories/` | Kategori listesi |
+| `/api/katalog/categories/` | Kategori listeleme ve yönetimi (`parent` döngü ve bağlı kitap korumalı) (KT-4) |
+
+## API (asistan ve model durumu)
+
+| Uç nokta | Açıklama |
+|---|---|
+| `POST /api/asistan/sor/` | Doğal dil niyet sınıflandırma (TF-IDF / BERTurk ONNX), `rapidfuzz` kitap adı eşleştirme ve sayfa yönlendirme (ML-5) |
+| `GET /api/asistan/kurallar/` | Güncel kütüphane kurallarını listeler |
+| `GET /api/asistan/model-durumu/` | Aktif `ModelRun` sürümleri, öneri/asistan karşılaştırma metrikleri ve eğitim geçmişi, yalnızca Admin (ML-6) |
+| `POST /api/asistan/model-durumu/yeniden-egit/` | Öneri modellerini (ALS, Item-kNN) yeniden eğitir ve audit log'a yazar, yalnızca Admin (ML-6) |
 
 ## API (ceza ve öneri)
 
@@ -128,6 +138,8 @@ Rol ve yetki için ortak sınıflar `kimlik/permissions.py` (`IsAdmin`, `IsStaff
 python manage.py refresh_recommendations   # ALS + item-kNN'i ödünç verisiyle eğitir, öneri tablolarını yazar (~10 sn)
 python manage.py update_suspensions        # borcu limite ulaşan üyeyi askıya alır, düşeni aktifleştirir
 python manage.py expire_reservations       # alma süresi dolan Hazır rezervasyonları kapatır, nüshayı sıradakine ayırır (R-4)
-python ml/training/train_recommender.py     # model karşılaştırması -> ml/results/recommender_comparison.md
-pytest -p no:django ml/tests                # sıralama metrikleri ve modellerin birim testleri
+python ml/training/train_recommender.py     # öneri modeli karşılaştırması -> ml/results/recommender_comparison.md
+python ml/training/train_assistant.py       # asistan (TF-IDF + BERTurk -> ONNX) eğitimi -> ml/results/assistant_comparison.md
+python manage.py download_models            # GitHub Releases'tan model dosyalarını ml/artifacts/ altına indirir
+pytest -p no:django ml/tests                # sıralama metrikleri, modeller ve asistan birim testleri
 ```

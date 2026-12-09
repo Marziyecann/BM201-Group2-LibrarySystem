@@ -1,0 +1,191 @@
+{
+  "date": "2026-12-09",
+  "data": {
+    "train_count": 2002,
+    "free_total": 280,
+    "val_count": 126,
+    "test_count": 154,
+    "authors": [
+      "enes",
+      "marziye"
+    ]
+  },
+  "selected": {
+    "active_model": "berturk_onnx",
+    "threshold": 0.54
+  },
+  "models": {
+    "TF-IDF + LogisticRegression": {
+      "param_summary": "C=10.0, ngram=(1,2)",
+      "params": {
+        "C": 10.0,
+        "ngram_range": [
+          1,
+          2
+        ]
+      },
+      "search_log": [
+        {
+          "C": 0.1,
+          "val_accuracy": 0.5556,
+          "val_macro_f1": 0.543
+        },
+        {
+          "C": 0.5,
+          "val_accuracy": 0.5635,
+          "val_macro_f1": 0.5534
+        },
+        {
+          "C": 1.0,
+          "val_accuracy": 0.5635,
+          "val_macro_f1": 0.5537
+        },
+        {
+          "C": 2.0,
+          "val_accuracy": 0.5714,
+          "val_macro_f1": 0.5613
+        },
+        {
+          "C": 5.0,
+          "val_accuracy": 0.5714,
+          "val_macro_f1": 0.5613
+        },
+        {
+          "C": 10.0,
+          "val_accuracy": 0.5794,
+          "val_macro_f1": 0.5685
+        }
+      ],
+      "threshold": 0.28,
+      "validation_raw": {
+        "accuracy": 0.5794,
+        "macro_f1": 0.5685,
+        "per_intent_f1": {
+          "kitap_arama": 0.6,
+          "musaitlik": 0.6087,
+          "oneri": 0.6842,
+          "odunc_durumu": 0.5294,
+          "ceza_sorgulama": 0.6111,
+          "kurallar": 0.5294,
+          "kapsam_disi": 0.4167
+        },
+        "count": 126
+      },
+      "validation_thresholded": {
+        "accuracy": 0.5794,
+        "macro_f1": 0.5715,
+        "per_intent_f1": {
+          "kitap_arama": 0.5946,
+          "musaitlik": 0.6222,
+          "oneri": 0.6842,
+          "odunc_durumu": 0.5294,
+          "ceza_sorgulama": 0.6111,
+          "kurallar": 0.5455,
+          "kapsam_disi": 0.4138
+        },
+        "count": 126
+      },
+      "fit_seconds": 0.5,
+      "test_raw": {
+        "accuracy": 0.6429,
+        "macro_f1": 0.645,
+        "per_intent_f1": {
+          "kitap_arama": 0.6667,
+          "musaitlik": 0.623,
+          "oneri": 0.65,
+          "odunc_durumu": 0.5,
+          "ceza_sorgulama": 0.7692,
+          "kurallar": 0.7,
+          "kapsam_disi": 0.6061
+        },
+        "count": 154
+      },
+      "test_thresholded": {
+        "accuracy": 0.6494,
+        "macro_f1": 0.6527,
+        "per_intent_f1": {
+          "kitap_arama": 0.68,
+          "musaitlik": 0.623,
+          "oneri": 0.65,
+          "odunc_durumu": 0.5,
+          "ceza_sorgulama": 0.7692,
+          "kurallar": 0.7,
+          "kapsam_disi": 0.6471
+        },
+        "count": 154
+      }
+    },
+    "BERTurk (ONNX)": {
+      "param_summary": "lr=2e-05, epochs=3",
+      "params": {
+        "model": "dbmdz/bert-base-turkish-cased",
+        "lr": 2e-05,
+        "epochs": 3,
+        "max_length": 64
+      },
+      "threshold": 0.54,
+      "device": "mps",
+      "epochs": 3,
+      "lr": 2e-05,
+      "max_length": 64,
+      "onnx_max_abs_diff": 1.2e-05,
+      "validation_raw": {
+        "accuracy": 0.8016,
+        "macro_f1": 0.8,
+        "per_intent_f1": {
+          "kitap_arama": 0.7742,
+          "musaitlik": 0.7368,
+          "oneri": 0.75,
+          "odunc_durumu": 0.8947,
+          "ceza_sorgulama": 0.8947,
+          "kurallar": 0.7879,
+          "kapsam_disi": 0.7619
+        },
+        "count": 126
+      },
+      "validation_thresholded": {
+        "accuracy": 0.8016,
+        "macro_f1": 0.8045,
+        "per_intent_f1": {
+          "kitap_arama": 0.7742,
+          "musaitlik": 0.6857,
+          "oneri": 0.8,
+          "odunc_durumu": 0.9444,
+          "ceza_sorgulama": 0.8947,
+          "kurallar": 0.8125,
+          "kapsam_disi": 0.72
+        },
+        "count": 126
+      },
+      "fit_seconds": 223.4,
+      "test_raw": {
+        "accuracy": 0.8766,
+        "macro_f1": 0.8763,
+        "per_intent_f1": {
+          "kitap_arama": 0.85,
+          "musaitlik": 0.8261,
+          "oneri": 0.9091,
+          "odunc_durumu": 0.8696,
+          "ceza_sorgulama": 0.9778,
+          "kurallar": 0.8571,
+          "kapsam_disi": 0.8444
+        },
+        "count": 154
+      },
+      "test_thresholded": {
+        "accuracy": 0.8506,
+        "macro_f1": 0.8518,
+        "per_intent_f1": {
+          "kitap_arama": 0.7895,
+          "musaitlik": 0.8444,
+          "oneri": 0.9302,
+          "odunc_durumu": 0.8696,
+          "ceza_sorgulama": 0.9778,
+          "kurallar": 0.8205,
+          "kapsam_disi": 0.7308
+        },
+        "count": 154
+      }
+    }
+  }
+}
