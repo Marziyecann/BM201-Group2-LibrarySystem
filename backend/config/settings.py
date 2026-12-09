@@ -45,6 +45,8 @@ INSTALLED_APPS = [
     'odunc',
     'ceza',
     'oneri',
+    'yonetim',
+    'rapor',
 ]
 
 MIDDLEWARE = [
