@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     'yonetim',
     'rapor',
     'asistan',
+    'bildirim',
 ]
 
 MIDDLEWARE = [

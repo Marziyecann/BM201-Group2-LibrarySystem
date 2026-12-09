@@ -15,6 +15,7 @@ urlpatterns = [
     path("api/yonetim/", include("yonetim.urls")),
     path("api/rapor/", include("rapor.urls")),
     path("api/asistan/", include("asistan.urls")),
+    path("api/bildirim/", include("bildirim.urls")),
 ]
 
 if settings.DEBUG:
