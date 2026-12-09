@@ -99,9 +99,8 @@ def benzer_kitaplar(book, k=K):
 
 
 def odunc_alinan_kitabi_cikar(loan):
-    """Observer abonesi icin (6.3): odunc alinan kitap uyenin oneri listesinden hemen cikar.
-    shortcut: Olay yayincisi (B-1) gelince "odunc verildi" olayina abone edilecek; o zamana kadar
-    stratejiler okuma aninda odunc alinmis kitaplari zaten disarida birakiyor."""
+    """Observer abonesi (6.3, apps.OneriConfig.ready): "odunc verildi" olayinda odunc alinan kitap
+    uyenin oneri listesinden hemen cikar. Stratejiler okuma aninda da odunc alinmis kitaplari disarida birakir."""
     Recommendation.objects.filter(member_id=loan.member_id, book_id=loan.copy.book_id).delete()
 
 

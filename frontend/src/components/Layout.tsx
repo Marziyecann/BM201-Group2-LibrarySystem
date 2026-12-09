@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate } from "react-router";
 import { hasRole, useLogout, useMe } from "@/auth/auth";
 import { AssistantWidget } from "@/components/AssistantWidget";
 import { Button } from "@/components/ui/button";
+import { NotificationBell } from "@/pages/NotificationsPage";
 import type { Role } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +18,9 @@ export const NAV: { to: string; label: string; roles: Role[] }[] = [
   { to: "/oduncler", label: "Ödünçlerim", roles: ["Üye"] },
   { to: "/uyeler", label: "Üyeler", roles: ["Admin", "Kütüphaneci"] },
   { to: "/rezervasyonlar", label: "Rezervasyonlar", roles: ["Admin", "Kütüphaneci", "Üye"] },
+  { to: "/oneriler", label: "Öneriler", roles: ["Admin", "Kütüphaneci", "Üye"] },
+  { to: "/cezalar", label: "Ceza ve borç", roles: ["Admin", "Kütüphaneci", "Üye"] },
+  { to: "/bildirimler", label: "Bildirimler", roles: ["Admin", "Kütüphaneci", "Üye"] },
   { to: "/raporlar", label: "Raporlar", roles: ["Admin"] },
   { to: "/ayarlar", label: "Ayarlar", roles: ["Admin"] },
   { to: "/audit-log", label: "Audit Log", roles: ["Admin"] },
@@ -54,6 +58,7 @@ export function Layout() {
       </aside>
       <div className="min-w-0">
         <header className="flex items-center justify-end gap-3 border-b bg-card px-6 py-3 text-sm">
+          <NotificationBell />
           <span className="text-muted-foreground">
             {me?.member?.name ?? me?.username} · {me?.roles.join(", ")}
           </span>

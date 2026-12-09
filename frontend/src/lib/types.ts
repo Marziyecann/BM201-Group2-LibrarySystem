@@ -345,3 +345,61 @@ export type OverdueFinesReport = {
     cancel_reason: string;
   }[];
 };
+
+// --------------------------------------------------------------------------- ceza, oneri, bildirim (Taha)
+export type FineStatus = "ODENMEDI" | "ODENDI" | "IPTAL";
+export type FineType = "GECIKME" | "KAYIP" | "HASAR";
+
+export type Fine = {
+  id: number;
+  loan: number;
+  member: number;
+  member_name: string;
+  book_title: string;
+  copy_barcode: string;
+  type: FineType;
+  type_display: string;
+  amount: string;
+  status: FineStatus;
+  status_display: string;
+  created_at: string;
+  paid_date: string | null;
+  cancel_reason: string;
+};
+
+export type DebtSummary = {
+  member: number;
+  unpaid_fines: string;
+  accrued_late_fees: string;
+  total: string;
+  limit: string;
+  status: "AKTIF" | "ASKIDA";
+  suspension_reason: "" | "BORC" | "ELLE";
+};
+
+export type RecommendationStrategy = "ALS" | "TUR" | "POPULERLIK";
+
+export type RecommendedBook = {
+  id: number;
+  title: string;
+  turkish_title: string;
+  author_names: string[];
+  year: number | null;
+};
+
+export type RecommendationResponse = {
+  member: number;
+  strategy: RecommendationStrategy;
+  results: RecommendedBook[];
+};
+
+export type NotificationType = "ODUNC_VERILDI" | "NUSHA_AYRILDI" | "UYE_ASKIYA_ALINDI" | "UYE_AKTIFLESTI";
+
+export type NotificationItem = {
+  id: number;
+  type: NotificationType;
+  type_display: string;
+  message: string;
+  is_read: boolean;
+  created_at: string;
+};
