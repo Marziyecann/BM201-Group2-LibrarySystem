@@ -6,7 +6,8 @@ from oneri.services import onerileri_yenile
 
 
 class Command(BaseCommand):
-    help = "Gece komutu: ALS ve item-kNN'i odunc verisiyle egitir, Recommendation ve SimilarBook tablolarini yeniden yazar."
+    help = ("Gece komutu: aktif ALS ve item-kNN modelleriyle Recommendation ve SimilarBook tablolarini yeniden yazar. "
+            "Model egitmez (haftalik egitim: retrain); aktif model yoksa bir kez egitir.")
 
     def handle(self, *args, **options):
         t0 = time.perf_counter()

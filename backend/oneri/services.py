@@ -6,10 +6,17 @@ Strategy + Factory: istek aninda model calismaz. oneri_stratejisi_sec(uye) uc st
 3. PopulerlikStratejisi: tur tercihi de yoksa son bir yilin genel en cok odunc alinanlari
 Her stratejide uyenin daha once odunc aldigi ve hizmet disi kitaplar gosterilmez.
 
-Gece isi (refresh_recommendations) ALS ve item-kNN'i odunc tablosundan egitip tablolari yeniden yazar.
+Model yasam dongusu (7.5):
+- yeniden_egit (haftalik `retrain`): ALS ve item-kNN guncel odunc verisiyle egitilir; yeni model aktif modelle
+  ayni guncel dogrulama kumesinde NDCG@10 ile karsilastirilir, en az onun kadar iyiyse aktif olur.
+- onerileri_yenile (gece `refresh_recommendations`): egitim yapmaz; aktif modellerle Recommendation ve
+  SimilarBook tablolarini yeniden yazar. Uye vektorleri guncel odunclerden hesaplandigi (fold-in) icin
+  son bir haftada odunc alan ya da yeni gelen uye de kisisel oneri alir.
 """
+import logging
 import sys
 from datetime import timedelta
+from pathlib import Path
 
 from django.conf import settings
 from django.db import transaction
@@ -21,6 +28,8 @@ from odunc.models import Loan
 
 from .models import ModelRun, Recommendation, SimilarBook
 
+logger = logging.getLogger(__name__)
+
 K = 10
 POPULERLIK_GUN = 365
 
@@ -29,11 +38,14 @@ _ML = str(settings.BASE_DIR.parent / "ml" / "training")
 if _ML not in sys.path:
     sys.path.insert(0, _ML)
 import recommender  # noqa: E402  (numpy'den once BLAS is parcacigi ayari)
+import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 # Dogrulama kumesinde secilen ayarlar (ml/results/recommender_comparison.json).
 ALS_PARAMS = {"factors": 128, "regularization": 10.0, "alpha": 20.0, "iterations": 15}
 KNN_PARAMS = {"k_neighbors": 200}
+MODEL_SINIFLARI = {ModelRun.Name.ALS: (recommender.ALS, ALS_PARAMS), ModelRun.Name.ITEM_KNN: (recommender.ItemKNN, KNN_PARAMS)}
+VARSAYILAN_MODEL_KLASORU = settings.BASE_DIR.parent / "ml" / "artifacts" / "oneri"
 
 
 # --------------------------------------------------------------------------- stratejiler
@@ -105,7 +117,31 @@ def odunc_alinan_kitabi_cikar(loan):
     Recommendation.objects.filter(member_id=loan.member_id, book_id=loan.copy.book_id).delete()
 
 
-# --------------------------------------------------------------------------- gece isi
+# --------------------------------------------------------------------------- model dosyalari
+def _model_klasoru():
+    path = Path(getattr(settings, "ONERI_MODEL_KLASORU", VARSAYILAN_MODEL_KLASORU))
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _dosya_adi(name, version, degerlendirme=False):
+    return f"{name.lower()}_v{version}{'_eval' if degerlendirme else ''}.npz"
+
+
+def _aktif_model_yukle(run, books, degerlendirme=False):
+    """Aktif ModelRun'in dosyasini yukleyip guncel kitap indeksine tasir. Dosya yoksa None."""
+    if run is None or not run.artifact:
+        return None
+    path = _model_klasoru() / (run.artifact.replace(".npz", "_eval.npz") if degerlendirme else run.artifact)
+    try:
+        model, model_books = recommender.load_model(path)
+    except (OSError, KeyError, ValueError):
+        logger.warning("Model dosyasi okunamadi: %s", path)
+        return None
+    return recommender.reindex_items(model, model_books, books)
+
+
+# --------------------------------------------------------------------------- haftalik yeniden egitim
 def _odunc_verisi():
     rows = Loan.objects.order_by("member_id", "loan_date", "id").values_list("member_id", "copy__book_id", "loan_date")
     return pd.DataFrame(list(rows), columns=["member_id", "book_id", "loan_date"])
@@ -115,43 +151,102 @@ def _yeni_surum(name):
     return (ModelRun.objects.filter(model_name=name).aggregate(v=Max("version"))["v"] or 0) + 1
 
 
+def yeniden_egit(zorla=False):
+    """7.5 adim 5: ALS ve item-kNN'i belirlenmis hiperparametrelerle guncel odunc verisinden egitir.
+
+    Her uyenin oduncleri zaman sirasina gore %70/%10/%20 ayrilir; test kismi hic kullanilmaz.
+    - Degerlendirme modeli yalnizca egitim kismiyla egitilir; yeni ve aktif modelin degerlendirme
+      modelleri ayni guncel dogrulama kumesinde NDCG@10 ile karsilastirilir. Aktif model de kendi
+      zamaninda yalnizca egitim kismini gordugu icin dogrulama kumesine sizinti olmaz.
+    - Yeni model en az aktif model kadar iyiyse (ya da aktif model yoksa / zorla=True) tum odunclerle
+      egitilen yayin modeli aktif olur ve oneri listeleri yeniden hesaplanir.
+    Yeni (ALS, item-kNN) ModelRun ciftini doner; is_active alani karari gosterir. Odunc yoksa None."""
+    loans = _odunc_verisi()
+    if loans.empty:
+        return None
+    train, val, _test = recommender.temporal_split(loans)  # _test: raporlanan test kumesi, kullanilmaz
+    inter = recommender.Interactions(loans.member_id, loans.book_id)
+    x_all, x_train = inter.matrix(loans), inter.matrix(train)
+    truth = {}
+    for m, b in zip(val.member_id, val.book_id):
+        truth.setdefault(inter.m_idx[m], set()).add(inter.b_idx[b])
+    hepsi = np.ones(len(inter.books), dtype=bool)
+    meta = {"members": int(x_all.shape[0]), "books": int(x_all.shape[1]), "loans": int(x_all.nnz)}
+
+    runs, degisti = {}, False
+    for name, (cls, params) in MODEL_SINIFLARI.items():
+        aday = cls(**params).fit(x_train)
+        val_metrics = recommender.evaluate_model(aday, hepsi, x_train, truth)
+        aktif = ModelRun.objects.filter(model_name=name, is_active=True).first()
+        aktif_ndcg = None
+        if (yuklenen := _aktif_model_yukle(aktif, inter.books, degerlendirme=True)) is not None:
+            aktif_ndcg = recommender.evaluate_model(*yuklenen, x_train, truth)["ndcg@10"]
+
+        if zorla:
+            karar = "Zorla aktif yapıldı."
+        elif aktif_ndcg is None:
+            karar = "Karşılaştırılacak aktif model yok; aktif yapıldı."
+        elif val_metrics["ndcg@10"] >= aktif_ndcg:
+            karar = f"Doğrulama NDCG@10 {val_metrics['ndcg@10']:.4f} >= aktif v{aktif.version} {aktif_ndcg:.4f}; aktif yapıldı."
+        else:
+            karar = f"Doğrulama NDCG@10 {val_metrics['ndcg@10']:.4f} < aktif v{aktif.version} {aktif_ndcg:.4f}; aktif model korundu."
+        aktif_yap = zorla or aktif_ndcg is None or val_metrics["ndcg@10"] >= aktif_ndcg
+
+        version = _yeni_surum(name)
+        klasor = _model_klasoru()
+        recommender.save_model(aday, params, inter.books, klasor / _dosya_adi(name, version, degerlendirme=True))
+        recommender.save_model(cls(**params).fit(x_all), params, inter.books, klasor / _dosya_adi(name, version))
+
+        with transaction.atomic():
+            if aktif_yap:
+                ModelRun.objects.filter(model_name=name, is_active=True).update(is_active=False)
+            runs[name] = ModelRun.objects.create(
+                model_name=name, version=version, params=params, artifact=_dosya_adi(name, version), is_active=aktif_yap,
+                metrics={**meta, "val": val_metrics, "active_val_ndcg@10": aktif_ndcg,
+                         "compared_with": aktif.version if aktif else None, "decision": karar},
+            )
+        degisti |= aktif_yap
+        logger.info("Yeniden egitim %s v%s: %s", name, version, karar)
+
+    if degisti:
+        onerileri_yenile(egitime_izin=False)
+    return runs[ModelRun.Name.ALS], runs[ModelRun.Name.ITEM_KNN]
+
+
+# --------------------------------------------------------------------------- gece isi
 @transaction.atomic
-def onerileri_yenile(als_params=None, knn_params=None):
-    """ALS ve item-kNN'i guncel odunc verisiyle egitir; Recommendation ve SimilarBook tablolarini
-    yeniden yazar, ModelRun kaydini aktif yapar. (Recommendation, ModelRun) cifti dondurur."""
+def onerileri_yenile(egitime_izin=True):
+    """Gece: aktif modellerle Recommendation ve SimilarBook tablolarini yeniden yazar (egitim yok).
+    Aktif model ya da dosyasi yoksa (ilk kurulum) once yeniden_egit(zorla=True) calisir.
+    Aktif (ALS, item-kNN) ModelRun ciftini doner; odunc yoksa None."""
     loans = _odunc_verisi()
     if loans.empty:
         return None
     inter = recommender.Interactions(loans.member_id, loans.book_id)
     x = inter.matrix(loans)
+    als_run = ModelRun.objects.filter(model_name=ModelRun.Name.ALS, is_active=True).first()
+    knn_run = ModelRun.objects.filter(model_name=ModelRun.Name.ITEM_KNN, is_active=True).first()
+    als = _aktif_model_yukle(als_run, inter.books)
+    knn = _aktif_model_yukle(knn_run, inter.books)
+    if als is None or knn is None:
+        if not egitime_izin:  # yeni yazilan dosya okunamadi: sonsuz donguye girme
+            raise RuntimeError("Aktif öneri modelinin dosyası okunamadı.")
+        return yeniden_egit(zorla=True)
 
-    als_params = als_params or ALS_PARAMS
-    als = recommender.ALS(**als_params).fit(x)
-    scores = als.scores(x)
-    top = recommender.top_k_unseen(scores, x, K)
-
-    knn_params = knn_params or KNN_PARAMS
-    knn = recommender.ItemKNN(**knn_params).fit(x)
-    similar = knn.similar(K)
-
-    meta = {"members": int(x.shape[0]), "books": int(x.shape[1]), "loans": int(x.nnz)}
-    ModelRun.objects.filter(is_active=True).update(is_active=False)
-    als_run = ModelRun.objects.create(model_name=ModelRun.Name.ALS, version=_yeni_surum("ALS"),
-                                      params=als_params, metrics=meta, is_active=True)
-    knn_run = ModelRun.objects.create(model_name=ModelRun.Name.ITEM_KNN, version=_yeni_surum("ITEM_KNN"),
-                                      params=knn_params, metrics=meta, is_active=True)
-
+    als_model, als_known = als
+    scores = recommender.scores_for(als_model, x)
     Recommendation.objects.all().delete()
     Recommendation.objects.bulk_create(
         Recommendation(member_id=int(inter.members[u]), book_id=int(inter.books[i]),
                        score=float(scores[u, i]), rank=r + 1, model_run=als_run)
-        for u, row in enumerate(top)
-        for r, i in enumerate(i for i in row if i not in set(x.indices[x.indptr[u]:x.indptr[u + 1]]))
+        for u, row in enumerate(recommender.top_known(scores, als_known, x, K))
+        for r, i in enumerate(row)
     )
+    knn_model, _ = knn
     SimilarBook.objects.all().delete()
     SimilarBook.objects.bulk_create(
         SimilarBook(book_id=int(inter.books[b]), similar_book_id=int(inter.books[j]),
-                    score=float(knn.sim[b, j]), rank=r + 1, model_run=knn_run)
-        for b, row in enumerate(similar) for r, j in enumerate(row) if knn.sim[b, j] > 0
+                    score=float(knn_model.sim[b, j]), rank=r + 1, model_run=knn_run)
+        for b, row in enumerate(knn_model.similar(K)) for r, j in enumerate(row) if knn_model.sim[b, j] > 0
     )
     return als_run, knn_run

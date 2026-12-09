@@ -17,3 +17,10 @@ def api_client(db):
         return client
 
     return make
+
+
+@pytest.fixture(autouse=True)
+def oneri_model_klasoru(settings, tmp_path):
+    """Oneri modeli dosyalari testlerde gecici klasore yazilir, ml/artifacts'a dokunulmaz."""
+    settings.ONERI_MODEL_KLASORU = tmp_path / "oneri_modelleri"
+    return settings.ONERI_MODEL_KLASORU
