@@ -102,7 +102,8 @@ def test_fallback_options_when_model_artifacts_missing(api_client, tmp_path):
     assert r.status_code == 200
     assert r.data["model_loaded"] is False
     assert r.data["understood"] is False
-    assert len(r.data["options"]) >= 5
+    assert len(r.data["options"]) >= 6
+    assert any(opt["url"] == "/bildirimler" for opt in r.data["options"])
 
 
 def test_assistant_intents_and_live_data(api_client, assistant_model_dir, catalog_sample):
@@ -174,7 +175,7 @@ def test_kurallar_endpoint_accessible_to_all_roles(api_client):
     assert {"loan_period_days", "max_active_loans", "daily_late_fee"} <= keys
 
 
-def test_model_durumu_and_retrain_admin_only(api_client, assistant_model_dir):
+def test_model_durumu_and_retrain_admin_only(api_client, assistant_model_dir, tmp_path):
     member = api_client()
     librarian = api_client("Kütüphaneci", username="lib_u")
     admin = api_client("Admin", username="adm_u")
@@ -183,7 +184,7 @@ def test_model_durumu_and_retrain_admin_only(api_client, assistant_model_dir):
         assert client.get("/api/asistan/model-durumu/").status_code == 403
         assert client.post("/api/asistan/model-durumu/yeniden-egit/").status_code == 403
 
-    with override_settings(ASSISTANT_ARTIFACTS_DIR=assistant_model_dir):
+    with override_settings(ASSISTANT_ARTIFACTS_DIR=assistant_model_dir, ONERI_MODEL_KLASORU=tmp_path / "oneri_models"):
         # Odunc yokken retrain 400 donmeli
         assert admin.post("/api/asistan/model-durumu/yeniden-egit/").status_code == 400
 
@@ -209,6 +210,8 @@ def test_model_durumu_and_retrain_admin_only(api_client, assistant_model_dir):
         assert r_retrain.status_code == 200, r_retrain.data
         assert r_retrain.data["als"]["version"] == 1
         assert r_retrain.data["item_knn"]["version"] == 1
+        assert r_retrain.data["als"]["metrics"]["decision"]
+        assert r_retrain.data["item_knn"]["metrics"]["decision"]
         assert ModelRun.objects.filter(is_active=True).count() == 2
         assert AuditLog.objects.filter(action="MODEL_YENIDEN_EGITILDI", entity="ModelRun").exists()
 

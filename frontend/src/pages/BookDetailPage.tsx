@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, Td, Th } from "@/components/ui/table";
 import { api, type Page } from "@/lib/api";
-import type { Book, BookSummary, CopyItem, CopyStatus, Reservation } from "@/lib/types";
+import type { Book, CopyItem, CopyStatus, RecommendedBook, Reservation } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
 
 const STATUS_TONE: Record<CopyStatus, "success" | "info" | "warning" | "danger" | "neutral"> = {
@@ -44,7 +44,7 @@ export function BookDetailPage() {
 
   const similar = useQuery({
     queryKey: ["oneri-benzer", bookId],
-    queryFn: () => api<{ book: number; results: BookSummary[] }>(`/oneri/benzer/${bookId}/`),
+    queryFn: () => api<{ book: number; results: RecommendedBook[] }>(`/oneri/benzer/${bookId}/`),
     enabled: Number.isFinite(bookId),
   });
 
@@ -166,12 +166,13 @@ export function BookDetailPage() {
                 <Link key={item.id} to={`/kitap/${item.id}`}>
                   <div className="grid gap-1 rounded-md border p-3 transition-colors hover:border-primary/50">
                     <p className="font-medium">{item.turkish_title || item.title}</p>
-                    <p className="text-xs text-muted-foreground">{item.author_names.join(", ") || "—"}</p>
-                    <div className="pt-1">
-                      <Badge tone={item.available_copies > 0 ? "success" : "neutral"}>
-                        {item.available_copies > 0 ? `${item.available_copies} müsait` : "Müsait yok"}
-                      </Badge>
-                    </div>
+                    {item.turkish_title && item.turkish_title !== item.title && (
+                      <p className="text-xs text-muted-foreground">{item.title}</p>
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                      {item.author_names.join(", ") || "—"}
+                      {item.year ? ` · ${item.year}` : ""}
+                    </p>
                   </div>
                 </Link>
               ))}

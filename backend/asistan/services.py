@@ -64,6 +64,7 @@ def secenek_butonlari(user) -> list[dict]:
         {"label": "Ödünçlerim", "url": "/odunc" if staff else "/oduncler", "sample_query": "Ödünç aldığım kitapların iade tarihi ne zaman?"},
         {"label": "Kitap önerileri", "url": "/oneriler", "sample_query": "Bana kitap önerir misin?"},
         {"label": "Ceza ve borç", "url": "/cezalar", "sample_query": "Gecikme cezam var mı?"},
+        {"label": "Bildirimlerim", "url": "/bildirimler", "sample_query": "Bildirimlerimi göster"},
         {"label": "Kütüphane kuralları", "url": "/kurallar", "sample_query": "Ödünç süresi kaç gün?"},
     ]
     return buttons
@@ -398,18 +399,21 @@ def model_durumu() -> dict:
 
 
 def oneri_modellerini_yeniden_egit(user=None) -> dict:
-    """ML-6: Oneri modellerini (ALS ve Item-kNN) yeniden egitir ve audit log'a yazar."""
-    # shortcut: Taha haftalik dogrulamali retrain servisini ekleyince onunla degistirilebilir.
-    result = oneri_servis.onerileri_yenile()
+    """ML-6: Oneri modellerini (ALS ve Item-kNN) dogrulama karsilastirmasiyla yeniden egitir."""
+    result = oneri_servis.yeniden_egit()
     if result is None:
         raise AsistanHatasi("Yeniden eğitim için en az bir ödünç kaydı gerekli.")
     als_run, knn_run = result
+    als_durum = "aktif" if als_run.is_active else "pasif"
+    knn_durum = "aktif" if knn_run.is_active else "pasif"
+    als_karar = (als_run.metrics or {}).get("decision", "")
+    knn_karar = (knn_run.metrics or {}).get("decision", "")
     yonetim_servis.audit_yaz(
         action="MODEL_YENIDEN_EGITILDI",
         entity="ModelRun",
         entity_id=f"{als_run.pk},{knn_run.pk}",
         user=user,
-        detail=f"ALS v{als_run.version}, Item-kNN v{knn_run.version}",
+        detail=f"ALS v{als_run.version} ({als_durum}: {als_karar}), Item-kNN v{knn_run.version} ({knn_durum}: {knn_karar})",
     )
     return {
         "als": _serialize_model_run(als_run),

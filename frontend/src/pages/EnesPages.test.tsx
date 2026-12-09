@@ -133,7 +133,7 @@ describe("Enes modulleri arayuz testleri (KT-1..KT-6, ML-5, ML-6)", () => {
         if (url.pathname.endsWith("/oneri/benzer/11/")) {
           return jsonResp({
             book: 11,
-            results: [{ id: 67, title: "A Thousand Splendid Suns", turkish_title: "Bin Muhteşem Güneş", isbn: "", author_names: ["Khaled Hosseini"], is_active: true, available_copies: 2 }],
+            results: [{ id: 67, title: "A Thousand Splendid Suns", turkish_title: "Bin Muhteşem Güneş", author_names: ["Khaled Hosseini"], year: 2007 }],
           });
         }
         return jsonResp({});
@@ -154,6 +154,7 @@ describe("Enes modulleri arayuz testleri (KT-1..KT-6, ML-5, ML-6)", () => {
     expect(await screen.findByText("Uçurtma Avcısı")).toBeTruthy();
     expect(await screen.findByText("KB000011")).toBeTruthy();
     expect(await screen.findByText("Bin Muhteşem Güneş")).toBeTruthy();
+    expect(await screen.findByText(/2007/)).toBeTruthy();
   });
 
   it("AssistantPage soru sorar, kitap onerilerini ve kapsam disi seceneklerini gosterir (ML-5)", async () => {
@@ -221,8 +222,8 @@ describe("Enes modulleri arayuz testleri (KT-1..KT-6, ML-5, ML-6)", () => {
     const fetchMock = vi.fn(async (url: URL, init?: RequestInit) => {
       if (url.pathname.endsWith("/asistan/model-durumu/yeniden-egit/") && init?.method === "POST") {
         return jsonResp({
-          als: { id: 3, model_name: "ALS", model_display: "ALS", version: 2, trained_at: "2026-12-09T17:00:00Z", params: {}, metrics: {}, is_active: true },
-          item_knn: { id: 4, model_name: "ITEM_KNN", model_display: "Item-kNN", version: 2, trained_at: "2026-12-09T17:00:00Z", params: {}, metrics: {}, is_active: true },
+          als: { id: 3, model_name: "ALS", model_display: "ALS", version: 2, trained_at: "2026-12-09T17:00:00Z", params: {}, metrics: { decision: "Doğrulama NDCG@10 0.1100 >= aktif v1 0.1000; aktif yapıldı." }, is_active: true },
+          item_knn: { id: 4, model_name: "ITEM_KNN", model_display: "Item-kNN", version: 2, trained_at: "2026-12-09T17:00:00Z", params: {}, metrics: { decision: "Doğrulama NDCG@10 0.1200 >= aktif v1 0.1100; aktif yapıldı." }, is_active: true },
           recommendation_count: 30000,
           similar_book_count: 19847,
         });
@@ -230,10 +231,10 @@ describe("Enes modulleri arayuz testleri (KT-1..KT-6, ML-5, ML-6)", () => {
       return jsonResp({
         recommender: {
           active_runs: {
-            ALS: { id: 1, model_name: "ALS", model_display: "ALS", version: 1, trained_at: "2026-12-01T10:00:00Z", params: {}, metrics: { loans: 50361 }, is_active: true },
+            ALS: { id: 1, model_name: "ALS", model_display: "ALS", version: 1, trained_at: "2026-12-01T10:00:00Z", params: {}, metrics: { loans: 50361, decision: "Karşılaştırılacak aktif model yok; aktif yapıldı." }, is_active: true },
           },
           history: [
-            { id: 1, model_name: "ALS", model_display: "ALS", version: 1, trained_at: "2026-12-01T10:00:00Z", params: {}, metrics: { loans: 50361 }, is_active: true },
+            { id: 1, model_name: "ALS", model_display: "ALS", version: 1, trained_at: "2026-12-01T10:00:00Z", params: {}, metrics: { loans: 50361, decision: "Karşılaştırılacak aktif model yok; aktif yapıldı." }, is_active: true },
           ],
           recommendation_count: 30000,
           similar_book_count: 19847,
@@ -279,9 +280,10 @@ describe("Enes modulleri arayuz testleri (KT-1..KT-6, ML-5, ML-6)", () => {
     renderPage(<ModelStatusPage />, "/modeller");
     expect(await screen.findByText("berturk_onnx")).toBeTruthy();
     expect(await screen.findByText("0.1019")).toBeTruthy();
+    expect(await screen.findByText(/Karşılaştırılacak aktif model yok/)).toBeTruthy();
 
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Öneri Modellerini Yeniden Eğit" }));
-    expect(await screen.findByText(/Öneri modelleri yeniden eğitildi: ALS v2/i)).toBeTruthy();
+    expect(await screen.findByText(/Öneri modelleri yeniden eğitildi: ALS v2.*Doğrulama NDCG@10 0\.1100/i)).toBeTruthy();
   });
 });
