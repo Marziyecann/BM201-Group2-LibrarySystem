@@ -8,8 +8,9 @@ import pytest
 from scipy import sparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "training"))
-from recommender import (ALS, Interactions, ItemKNN, Popularity, catalog_coverage, ndcg_at_k,  # noqa: E402
-                         precision_at_k, recall_at_k, recommend, temporal_split, top_k_unseen)
+from recommender import (ALS, Interactions, ItemKNN, Popularity, catalog_coverage, evaluate_model,  # noqa: E402
+                         load_model, ndcg_at_k, precision_at_k, recall_at_k, recommend, recommend_known,
+                         reindex_items, save_model, scores_for, temporal_split, top_k_unseen)
 
 
 def test_precision_ve_recall():
@@ -74,3 +75,42 @@ def test_als_birlikte_alinan_kitabi_onerir(kucuk_veri):
     model = ALS(factors=4, regularization=0.1, alpha=10, iterations=10).fit(x)
     assert recommend(model, x, k=1)[2].tolist() == [1]
     assert recommend(model, x, k=1)[4].tolist() == [3]
+
+
+# --------------------------------------------------------------------------- kayit, yeniden indeksleme, fold-in (7.5)
+@pytest.mark.parametrize("make", [lambda: ALS(factors=4, regularization=0.1, alpha=10, iterations=10),
+                                  lambda: ItemKNN(k_neighbors=3)])
+def test_kaydedilen_model_ayni_skoru_verir(kucuk_veri, tmp_path, make):
+    inter, x = kucuk_veri
+    model = make().fit(x)
+    params = {k: v for k, v in vars(model).items() if k in ("factors", "regularization", "alpha", "iterations", "seed", "k_neighbors")}
+    save_model(model, params, inter.books, tmp_path / "m.npz")
+    loaded, books = load_model(tmp_path / "m.npz")
+    assert books.tolist() == inter.books.tolist()
+    assert np.allclose(scores_for(loaded, x), scores_for(model, x))
+
+
+def test_yeni_kitap_taninmaz_ve_onerilmez(kucuk_veri):
+    inter, x = kucuk_veri
+    model = ItemKNN(k_neighbors=3).fit(x)
+    books = np.append(inter.books, 99)  # egitimden sonra eklenen kitap
+    moved, known = reindex_items(model, inter.books, books)
+    assert known.tolist() == [True, True, True, True, False]
+    x_new = sparse.hstack([x, sparse.csr_matrix((x.shape[0], 1))]).tocsr()
+    recs = recommend_known(moved, known, x_new, k=5)
+    assert all(4 not in row for row in recs)
+    assert recs[2][0] == 1
+
+
+def test_fold_in_yeni_uyeye_oneri_uretir(kucuk_veri):
+    _, x = kucuk_veri
+    model = ALS(factors=4, regularization=0.1, alpha=10, iterations=10).fit(x)
+    yeni = sparse.csr_matrix([[0, 0, 1, 0]], dtype=np.float32)  # egitimde olmayan uye kitap 2'yi aldi
+    assert recommend_known(model, np.ones(4, dtype=bool), yeni, k=1) == [[3]]
+
+
+def test_evaluate_model_dogrulama_metrikleri(kucuk_veri):
+    _, x = kucuk_veri
+    model = ItemKNN(k_neighbors=3).fit(x)
+    m = evaluate_model(model, np.ones(4, dtype=bool), x, {2: {1}, 4: {3}}, k=1)
+    assert m["ndcg@10"] == pytest.approx(1.0) and m["users"] == 2

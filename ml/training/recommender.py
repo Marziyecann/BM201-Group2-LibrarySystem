@@ -10,6 +10,7 @@ bilgisayarinda Windows Uygulama Denetimi (Smart App Control) tarafindan engellen
 """
 from __future__ import annotations
 
+import json
 import os
 
 # Kucuk matrislerde cok is parcacikli BLAS yavaslatiyor (egitim bilgisayarinda 27 ALS denemesi
@@ -203,6 +204,85 @@ class ALS:
         # Uyeler egitimdeki uyelerle ayni sirada oldugu icin faktorler dogrudan kullanilir.
         return self.user_factors @ self.item_factors.T
 
+    def fold_in_scores(self, x: sparse.csr_matrix) -> np.ndarray:
+        """Kitap faktorleri sabitken uye vektorlerini x'ten yeniden cozer (bir ALS yarim adimi).
+        Egitimden sonra gelen odunclerle ya da yeni uyelerle, modeli yeniden egitmeden skor uretir."""
+        return self._solve(x, self.item_factors) @ self.item_factors.T
+
 
 def recommend(model, x_seen: sparse.csr_matrix, k=K) -> np.ndarray:
     return top_k_unseen(model.scores(x_seen), x_seen, k)
+
+
+# --------------------------------------------------------------------------- kayit ve yeniden kullanma (7.5)
+def scores_for(model, x: sparse.csr_matrix) -> np.ndarray:
+    """x satirlari icin skor; ALS'de uye vektorleri x'ten yeniden hesaplanir (fold-in)."""
+    return model.fold_in_scores(x) if isinstance(model, ALS) else model.scores(x)
+
+
+def save_model(model, params: dict, book_ids, path) -> None:
+    """Modeli .npz olarak yazar. Uye faktorleri saklanmaz; kullanilirken fold-in ile hesaplanir."""
+    meta = {"params": params, "kind": type(model).__name__}
+    if isinstance(model, ALS):
+        arrays = {"item_factors": model.item_factors}
+    elif isinstance(model, ItemKNN):
+        sim = sparse.csr_matrix(model.sim)  # her satirda en fazla k_neighbors komsu
+        arrays = {"data": sim.data, "indices": sim.indices, "indptr": sim.indptr, "shape": np.asarray(sim.shape)}
+    else:
+        raise TypeError(f"Kaydedilemeyen model: {type(model).__name__}")
+    np.savez_compressed(path, meta=np.asarray(json.dumps(meta)), book_ids=np.asarray(book_ids), **arrays)
+
+
+def load_model(path):
+    """save_model ile yazilan modeli (model, kitap_idleri) olarak doner."""
+    with np.load(path, allow_pickle=False) as f:
+        meta = json.loads(str(f["meta"]))
+        book_ids = f["book_ids"]
+        if meta["kind"] == "ALS":
+            model = ALS(**meta["params"])
+            model.item_factors = f["item_factors"]
+        elif meta["kind"] == "ItemKNN":
+            model = ItemKNN(**meta["params"])
+            model.sim = sparse.csr_matrix((f["data"], f["indices"], f["indptr"]), shape=tuple(f["shape"])).toarray()
+        else:
+            raise ValueError(f"Bilinmeyen model turu: {meta['kind']}")
+    return model, book_ids
+
+
+def reindex_items(model, model_books, books):
+    """Modeli baska bir kitap listesinin indeksine tasir (egitimden sonra eklenen kitaplar).
+    Modelin tanimadigi kitaplar bos kalir; (yeni_model, taninan_kitap_maskesi) doner."""
+    pos = {b: i for i, b in enumerate(books)}
+    src = np.asarray([i for i, b in enumerate(model_books) if b in pos], dtype=int)
+    dst = np.asarray([pos[model_books[i]] for i in src], dtype=int)
+    known = np.zeros(len(books), dtype=bool)
+    known[dst] = True
+    if isinstance(model, ALS):
+        out = ALS(model.factors, model.regularization, model.alpha, model.iterations, model.seed)
+        out.item_factors = np.zeros((len(books), model.item_factors.shape[1]))
+        out.item_factors[dst] = model.item_factors[src]
+    else:
+        out = ItemKNN(model.k_neighbors)
+        out.sim = np.zeros((len(books), len(books)))
+        out.sim[np.ix_(dst, dst)] = model.sim[np.ix_(src, src)]
+    return out, known
+
+
+def recommend_known(model, known: np.ndarray, x_seen: sparse.csr_matrix, k=K) -> list[list[int]]:
+    """Gorulmemis ve modelin tanidigi kitaplardan en yuksek skorlu k tanesi (uye basina liste)."""
+    return top_known(scores_for(model, x_seen), known, x_seen, k)
+
+
+def top_known(scores: np.ndarray, known: np.ndarray, x_seen: sparse.csr_matrix, k=K) -> list[list[int]]:
+    """recommend_known'un skoru onceden hesaplanmis hali."""
+    scores = scores.astype(np.float64, copy=True)
+    scores[:, ~known] = -np.inf
+    scores[x_seen.nonzero()] = -np.inf
+    top = _top_k(scores, min(k, scores.shape[1]))
+    return [[int(i) for i in row if np.isfinite(scores[u, i])] for u, row in enumerate(top)]
+
+
+def evaluate_model(model, known, x_seen, truth: dict, k=K) -> dict:
+    """truth: {uye_satiri: set(kitap_sutunu)}; Tablo 5 metrikleri."""
+    recs = recommend_known(model, known, x_seen, k)
+    return evaluate(dict(enumerate(recs)), truth, x_seen.shape[1], k)
