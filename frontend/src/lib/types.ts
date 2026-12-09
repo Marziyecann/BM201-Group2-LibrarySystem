@@ -66,6 +66,148 @@ export type BookSummary = {
   available_copies: number;
 };
 
+export type Author = {
+  id: number;
+  name: string;
+  book_count?: number;
+};
+
+export type Publisher = {
+  id: number;
+  name: string;
+  book_count?: number;
+};
+
+export type Category = {
+  id: number;
+  name: string;
+  parent: number | null;
+  parent_name: string | null;
+  book_count?: number;
+};
+
+export type Book = {
+  id: number;
+  title: string;
+  turkish_title: string;
+  isbn: string;
+  year: number | null;
+  description: string;
+  publisher: number | null;
+  publisher_name: string | null;
+  authors: number[];
+  author_names: string[];
+  categories: number[];
+  category_names: string[];
+  cover_image: string | null;
+  is_active: boolean;
+  created_at: string;
+  available_copies: number;
+};
+
+export type AssistantBookSuggestion = {
+  id: number;
+  title: string;
+  turkish_title: string;
+  score: number;
+  available_copies: number;
+  total_copies: number;
+  url: string;
+};
+
+export type AssistantOption = {
+  label: string;
+  url: string;
+  sample_query: string;
+};
+
+export type AssistantReply = {
+  model_loaded: boolean;
+  understood: boolean;
+  intent: string;
+  confidence: number;
+  reply: string;
+  redirect_url: string | null;
+  needs_clarification: boolean;
+  book_suggestions: AssistantBookSuggestion[];
+  options: AssistantOption[];
+};
+
+export type RuleItem = {
+  key: string;
+  label: string;
+  unit: string;
+  value_type: "int" | "decimal";
+  default: string;
+  value: string;
+};
+
+export type ModelRunItem = {
+  id: number;
+  model_name: "ALS" | "ITEM_KNN";
+  model_display: string;
+  version: number;
+  trained_at: string;
+  params: Record<string, unknown>;
+  metrics: Record<string, unknown>;
+  is_active: boolean;
+};
+
+export type RecommenderComparison = {
+  date: string;
+  data: { members: number; books: number; loans: number; train: number; val: number; test: number };
+  final: Record<
+    string,
+    {
+      params: Record<string, unknown>;
+      validation: { "precision@10": number; "recall@10": number; "ndcg@10": number; coverage: number; fit_seconds: number };
+      test: { "precision@10": number; "recall@10": number; "ndcg@10": number; coverage: number; fit_seconds: number };
+    }
+  >;
+};
+
+export type AssistantModelMetrics = {
+  param_summary: string;
+  threshold: number;
+  fit_seconds: number;
+  validation_raw: { accuracy: number; macro_f1: number; per_intent_f1: Record<string, number> };
+  test_raw: { accuracy: number; macro_f1: number; per_intent_f1: Record<string, number> };
+  test_thresholded: { accuracy: number; macro_f1: number; per_intent_f1: Record<string, number> };
+};
+
+export type AssistantComparison = {
+  date: string;
+  data: { train_count: number; free_total: number; val_count: number; test_count: number; authors: string[] };
+  selected: { active_model: string; threshold: number };
+  models: Record<string, AssistantModelMetrics>;
+};
+
+export type ModelStatusResponse = {
+  recommender: {
+    active_runs: Record<string, ModelRunItem>;
+    history: ModelRunItem[];
+    recommendation_count: number;
+    similar_book_count: number;
+    comparison: RecommenderComparison | null;
+  };
+  assistant: {
+    model_loaded: boolean;
+    active_model: string | null;
+    threshold: number | null;
+    version: number | null;
+    trained_at: string | null;
+    authors_included: string[];
+    comparison: AssistantComparison | null;
+  };
+};
+
+export type RetrainResponse = {
+  als: ModelRunItem;
+  item_knn: ModelRunItem;
+  recommendation_count: number;
+  similar_book_count: number;
+};
+
 export type CopyStatus = "MUSAIT" | "ODUNCTE" | "AYRILDI" | "KAYIP" | "HASARLI" | "HIZMET_DISI";
 
 export type CopyItem = {

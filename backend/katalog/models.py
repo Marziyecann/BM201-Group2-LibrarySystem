@@ -44,6 +44,7 @@ class Book(models.Model):
     publisher = models.ForeignKey(Publisher, null=True, blank=True, on_delete=models.PROTECT, related_name="books")
     authors = models.ManyToManyField(Author, related_name="books")  # BookAuthor ara tablosu
     categories = models.ManyToManyField(Category, blank=True, related_name="books")  # BookCategory
+    cover_image = models.ImageField(upload_to="covers/", null=True, blank=True)
     is_active = models.BooleanField(default=True)
     # auto_now_add degil: seed, kitaplari ilk oduncten once eklenmis gostermek icin tarihi kendisi verir.
     created_at = models.DateTimeField(default=timezone.now)

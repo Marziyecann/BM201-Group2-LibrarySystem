@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useNavigate } from "react-router";
 
 import { hasRole, useLogout, useMe } from "@/auth/auth";
+import { AssistantWidget } from "@/components/AssistantWidget";
 import { Button } from "@/components/ui/button";
 import type { Role } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -9,6 +10,8 @@ import { cn } from "@/lib/utils";
 export const NAV: { to: string; label: string; roles: Role[] }[] = [
   { to: "/", label: "Ana sayfa", roles: ["Admin", "Kütüphaneci", "Üye"] },
   { to: "/katalog", label: "Katalog", roles: ["Admin", "Kütüphaneci", "Üye"] },
+  { to: "/asistan", label: "Asistan", roles: ["Admin", "Kütüphaneci", "Üye"] },
+  { to: "/kurallar", label: "Kurallar", roles: ["Admin", "Kütüphaneci", "Üye"] },
   { to: "/nushalar", label: "Nüshalar", roles: ["Admin", "Kütüphaneci"] },
   { to: "/odunc", label: "Ödünç ve iade", roles: ["Admin", "Kütüphaneci"] },
   { to: "/oduncler", label: "Ödünçlerim", roles: ["Üye"] },
@@ -17,6 +20,7 @@ export const NAV: { to: string; label: string; roles: Role[] }[] = [
   { to: "/raporlar", label: "Raporlar", roles: ["Admin"] },
   { to: "/ayarlar", label: "Ayarlar", roles: ["Admin"] },
   { to: "/audit-log", label: "Audit Log", roles: ["Admin"] },
+  { to: "/modeller", label: "Model Durumu", roles: ["Admin"] },
   { to: "/personel", label: "Personel", roles: ["Admin"] },
 ];
 
@@ -60,6 +64,7 @@ export function Layout() {
         <main className="mx-auto grid max-w-6xl gap-6 px-6 py-6">
           <Outlet />
         </main>
+        <AssistantWidget />
       </div>
     </div>
   );

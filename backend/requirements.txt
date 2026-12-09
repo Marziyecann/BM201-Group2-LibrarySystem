@@ -9,3 +9,10 @@ scipy>=1.13
 pandas>=2.2
 # Rapor ve audit log PDF disa aktarma (RP-5, Y-3)
 reportlab>=4
+# Asistan (ML-5) ve kapak gorseli (KT-6)
+scikit-learn==1.6.1
+joblib>=1.4
+onnxruntime>=1.20
+tokenizers>=0.20
+rapidfuzz>=3.9
+Pillow>=10

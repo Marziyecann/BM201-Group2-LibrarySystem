@@ -12,7 +12,10 @@ export default defineConfig({
     port: 5173,
     // changeOrigin: false -> Django Host basligini localhost:5173 gorur, tarayicinin Origin'iyle ayni olur
     // ve CSRF origin kontrolu gecer. (Kisa yazim "/api": "http://..." changeOrigin'i true yapar.)
-    proxy: { "/api": { target: "http://127.0.0.1:8000", changeOrigin: false } },
+    proxy: {
+      "/api": { target: "http://127.0.0.1:8000", changeOrigin: false },
+      "/media": { target: "http://127.0.0.1:8000", changeOrigin: false },
+    },
   },
   test: {
     environment: "jsdom",
