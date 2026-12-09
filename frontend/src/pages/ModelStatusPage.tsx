@@ -24,8 +24,14 @@ export function ModelStatusPage() {
   const retrain = useMutation({
     mutationFn: () => api<RetrainResponse>("/asistan/model-durumu/yeniden-egit/", { method: "POST" }),
     onSuccess: (res) => {
+      const alsDecision = typeof res.als.metrics?.decision === "string" ? res.als.metrics.decision : "";
+      const knnDecision = typeof res.item_knn.metrics?.decision === "string" ? res.item_knn.metrics.decision : "";
+      const summary = [
+        `ALS v${res.als.version}${alsDecision ? ` (${alsDecision})` : ""}`,
+        `Item-kNN v${res.item_knn.version}${knnDecision ? ` (${knnDecision})` : ""}`,
+      ].join(" · ");
       setNotice(
-        `Öneri modelleri yeniden eğitildi: ALS v${res.als.version}, Item-kNN v${res.item_knn.version} (${res.recommendation_count} öneri, ${res.similar_book_count} benzer kitap).`,
+        `Öneri modelleri yeniden eğitildi: ${summary}. (${res.recommendation_count} öneri, ${res.similar_book_count} benzer kitap)`,
       );
       qc.invalidateQueries({ queryKey: ["model-durumu"] });
     },
@@ -229,21 +235,39 @@ export function ModelStatusPage() {
                     <Th>Sürüm</Th>
                     <Th>Durum</Th>
                     <Th>Tarih</Th>
-                    <Th>Özet</Th>
+                    <Th>Karar / Özet</Th>
                   </tr>
                 </thead>
                 <tbody>
-                  {status.data.recommender.history.map((r) => (
-                    <tr key={r.id}>
-                      <Td className="font-medium">{r.model_display}</Td>
-                      <Td>v{r.version}</Td>
-                      <Td>
-                        <Badge tone={r.is_active ? "success" : "neutral"}>{r.is_active ? "Aktif" : "Pasif"}</Badge>
-                      </Td>
-                      <Td>{formatDate(r.trained_at)}</Td>
-                      <Td className="text-xs text-muted-foreground">{JSON.stringify(r.metrics)}</Td>
-                    </tr>
-                  ))}
+                  {status.data.recommender.history.map((r) => {
+                    const decision = typeof r.metrics?.decision === "string" ? r.metrics.decision : null;
+                    const valNdcg =
+                      r.metrics?.val && typeof r.metrics.val === "object" && "ndcg@10" in r.metrics.val
+                        ? Number((r.metrics.val as Record<string, unknown>)["ndcg@10"])
+                        : null;
+                    return (
+                      <tr key={r.id}>
+                        <Td className="font-medium">{r.model_display}</Td>
+                        <Td>v{r.version}</Td>
+                        <Td>
+                          <Badge tone={r.is_active ? "success" : "neutral"}>{r.is_active ? "Aktif" : "Pasif"}</Badge>
+                        </Td>
+                        <Td>{formatDate(r.trained_at)}</Td>
+                        <Td className="text-xs text-muted-foreground">
+                          {decision ? (
+                            <div className="grid gap-0.5">
+                              <span className="text-foreground">{decision}</span>
+                              {valNdcg !== null && Number.isFinite(valNdcg) && (
+                                <span>Doğrulama NDCG@10: {valNdcg.toFixed(4)}</span>
+                              )}
+                            </div>
+                          ) : (
+                            JSON.stringify(r.metrics)
+                          )}
+                        </Td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </Table>
               {status.data.recommender.history.length === 0 && (
