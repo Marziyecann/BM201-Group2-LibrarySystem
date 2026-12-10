@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Link } from "react-router";
 
 import { ErrorAlert, Pager, SuccessAlert } from "@/components/feedback";
 import { Badge } from "@/components/ui/badge";
@@ -65,7 +66,7 @@ export function LoansPage() {
         <CardHeader>
           <CardTitle>Ödünç ver</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Kontroller: üye aktif, geciken ödüncü yok, borcu limitin altında, en fazla 5 kitap, nüsha müsait ya da bu üyeye ayrılmış.
+            Kontroller: üye aktif, geciken ödüncü yok, borcu limitin altında, aktif ödünç sınırı dolmamış, nüsha müsait ya da bu üyeye ayrılmış. Güncel sınırlar: <Link className="text-primary underline" to="/kurallar">Kurallar</Link>.
           </p>
         </CardHeader>
         <CardContent className="grid gap-4">

@@ -86,3 +86,73 @@ def test_anonymous_rejected():
     from rest_framework.test import APIClient
     assert APIClient().get(URL).status_code == 403
     assert not Loan.objects.exists()
+
+
+# --- O-4 geciken oduncler, O-5 barkodla iade ---------------------------------
+
+def lend_on(member, barcode, day):
+    from odunc.services import odunc_ver
+    return odunc_ver(member, Copy.objects.get(barcode=barcode), today=day)
+
+
+def test_overdue_list_staff_only_with_days_and_fee(staff, member_client):
+    from datetime import timedelta
+
+    from django.utils import timezone
+    ayse, mehmet = member_client("ayse"), member_client("mehmet")
+    today = timezone.localdate()
+    copy("A")
+    copy("B")
+    copy("C")
+    lend_on(ayse.member, "A", today - timedelta(20))    # 6 gun gecikmis
+    lend_on(mehmet.member, "C", today)                  # gecikmemis (once verilir: geciken varken verilemez)
+    lend_on(mehmet.member, "B", today - timedelta(15))  # 1 gun gecikmis
+    r = staff.get(f"{URL}overdue/")
+    assert r.status_code == 200
+    rows = [(x["copy_barcode"], x["days_overdue"], x["accrued_fee"]) for x in r.data["results"]]
+    assert rows == [("A", 6, "12.00"), ("B", 1, "2.00")]  # en cok geciken once
+    assert r.data["results"][0]["member_name"] == "ayse"
+    assert [x["copy_barcode"] for x in staff.get(f"{URL}overdue/", {"member": mehmet.member.id}).data["results"]] == ["B"]
+    assert ayse.get(f"{URL}overdue/").status_code == 403
+
+
+def test_return_by_barcode_reports_fee_and_reservation(staff, member_client):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from rezervasyon.models import Reservation
+    ayse, mehmet = member_client("ayse"), member_client("mehmet")
+    copy("KB000009")
+    lend_on(ayse.member, "KB000009", timezone.localdate() - timedelta(17))  # 3 gun gecikmis
+    Reservation.objects.create(book=Book.objects.get(title="Dune"), member=mehmet.member)
+
+    r = staff.post(f"{URL}return-by-barcode/", {"barcode": " kb000009 "}, format="json")
+    assert r.status_code == 200, r.data
+    assert (r.data["status"], r.data["late_fee"]) == ("IADE_EDILDI", "6.00")
+    assert r.data["reserved_for"]["member"] == mehmet.member.id
+    again = staff.post(f"{URL}return-by-barcode/", {"barcode": "KB000009"}, format="json")
+    assert again.status_code == 400 and "ödünçte değil" in again.data["detail"]
+    assert ayse.post(f"{URL}return-by-barcode/", {"barcode": "KB000009"}, format="json").status_code == 403
+
+
+def test_return_by_id_also_reports_fee(staff, member_client):
+    ayse = member_client("ayse")
+    copy("A")
+    loan_id = staff.post(URL, {"member": ayse.member.id, "barcode": "A"}, format="json").data["id"]
+    r = staff.post(f"{URL}{loan_id}/return/")
+    assert (r.data["late_fee"], r.data["reserved_for"]) == (None, None)
+
+
+def test_member_can_filter_own_loans_by_status(staff, member_client):
+    """U-5: profil ekrani uyenin yalnizca elindeki kitaplarini ister; ?member= ile baskasina bakamaz."""
+    ayse, mehmet = member_client("ayse"), member_client("mehmet")
+    copy("A")
+    copy("B")
+    copy("C")
+    returned = staff.post(URL, {"member": ayse.member.id, "barcode": "A"}, format="json").data["id"]
+    staff.post(f"{URL}{returned}/return/")
+    active = staff.post(URL, {"member": ayse.member.id, "barcode": "B"}, format="json").data["id"]
+    staff.post(URL, {"member": mehmet.member.id, "barcode": "C"}, format="json")
+    assert [x["id"] for x in ayse.get(URL, {"status": "AKTIF"}).data["results"]] == [active]
+    assert {x["member"] for x in ayse.get(URL, {"member": mehmet.member.id}).data["results"]} == {ayse.member.id}

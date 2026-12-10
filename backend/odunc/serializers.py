@@ -5,6 +5,7 @@ from katalog.models import Copy
 from katalog.services import barkod_normalize
 from uyelik.models import Member
 
+from . import services
 from .models import Loan
 
 
@@ -39,3 +40,40 @@ class LendSerializer(serializers.Serializer):
             return Copy.objects.select_related("book").get(barcode=barkod_normalize(value))
         except Copy.DoesNotExist:
             raise serializers.ValidationError("Bu barkodla bir nüsha yok.")
+
+
+class OverdueLoanSerializer(LoanSerializer):
+    """O-4 satiri: kac gun gecikti, biriken ceza ve uyeye ulasmak icin iletisim bilgisi."""
+
+    days_overdue = serializers.SerializerMethodField()
+    accrued_fee = serializers.SerializerMethodField()
+    member_phone = serializers.CharField(source="member.phone", read_only=True)
+    member_email = serializers.CharField(source="member.email", read_only=True)
+
+    class Meta(LoanSerializer.Meta):
+        fields = LoanSerializer.Meta.fields + ["days_overdue", "accrued_fee", "member_phone", "member_email"]
+        read_only_fields = fields
+
+    def _info(self, loan):
+        if not hasattr(loan, "_gecikme"):
+            loan._gecikme = services.gecikme_bilgisi(loan)
+        return loan._gecikme
+
+    def get_days_overdue(self, loan):
+        return self._info(loan)["days_overdue"]
+
+    def get_accrued_fee(self, loan):
+        return f"{self._info(loan)['accrued_fee']:.2f}"
+
+
+class BarcodeSerializer(serializers.Serializer):
+    barcode = serializers.CharField()
+
+
+def iade_yaniti(loan):
+    """O-2 / O-5 iade yaniti: odunc + yazilan gecikme cezasi + nushanin ayrildigi rezervasyon."""
+    data = LoanSerializer(loan).data
+    fee, reserved = getattr(loan, "late_fee", None), getattr(loan, "reserved_for", None)
+    data["late_fee"] = f"{fee.amount:.2f}" if fee else None
+    data["reserved_for"] = {"id": reserved.pk, "member": reserved.member_id, "member_name": reserved.member.name} if reserved else None
+    return data

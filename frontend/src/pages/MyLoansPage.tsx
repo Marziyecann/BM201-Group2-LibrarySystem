@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "react-router";
 
 import { ErrorAlert, Pager, SuccessAlert } from "@/components/feedback";
 import { Button } from "@/components/ui/button";
@@ -28,7 +29,7 @@ export function MyLoansPage() {
     <>
       <div className="grid gap-1">
         <h1 className="text-xl font-semibold">Ödünçlerim</h1>
-        <p className="text-sm text-muted-foreground">Süre bir kez, 14 gün uzatılabilir. Gecikmiş ya da bekleyeni olan kitap uzatılamaz.</p>
+        <p className="text-sm text-muted-foreground">Uzatma hakkı ve süresi <Link className="text-primary underline" to="/kurallar">Kurallar</Link> sayfasında yazar. Gecikmiş ya da bekleyeni olan kitap uzatılamaz.</p>
       </div>
       <Card>
         <CardContent className="grid gap-4">

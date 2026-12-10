@@ -57,6 +57,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'kimlik.middleware.ParolaDegistirmeZorunlu',  # K-4: gecici parola degistirilmeden API kullanilamaz
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -145,7 +146,7 @@ REST_FRAMEWORK = {
 }
 REST_FRAMEWORK['EXCEPTION_HANDLER'] = 'config.api.exception_handler'
 # Giris denemesi siniri: dakikada 5 (oneri raporu 11).
-REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] = {'login': '5/min'}
+REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] = {'login': '5/min', 'password': '5/min'}
 
 # Oturum (oneri raporu 11): 30 dakika hareketsizlikte biter; her istek sureyi yeniler.
 SESSION_COOKIE_AGE = 30 * 60
@@ -155,3 +156,10 @@ SESSION_COOKIE_SAMESITE = 'Lax'
 # React CSRF token'i cerezden okuyup X-CSRFToken basligiyla gonderir (6.4), bu yuzden HttpOnly degil.
 CSRF_COOKIE_HTTPONLY = False
 CSRF_COOKIE_SAMESITE = 'Lax'
+
+# K-5 e-postayla parola sifirlama. Gelistirmede e-posta gonderilmez, runserver konsoluna yazilir;
+# gercek gonderim icin EMAIL_BACKEND smtp yapilip EMAIL_HOST, EMAIL_PORT vb. eklenir.
+EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+DEFAULT_FROM_EMAIL = 'Kütüphane <kutuphane@localhost>'
+PASSWORD_RESET_TIMEOUT = 60 * 60  # sifirlama baglantisi 1 saat gecerli
+FRONTEND_URL = 'http://localhost:5173'  # e-postadaki baglanti arayuzun adresine gider

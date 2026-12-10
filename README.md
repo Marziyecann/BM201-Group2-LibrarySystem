@@ -40,6 +40,23 @@ Seed ödünçleri (`loans.csv`) kitap bazındadır; `odunc/seed.py` her ödünce
 python manage.py createsuperuser          # superuser Admin rolünde sayılır
 ```
 
+### Demo hesapları
+
+Seed'den sonra her rol için bir giriş hesabı açar. Parola depoya yazılmaz: `--password` ile siz verirsiniz, vermezseniz rastgele üretilip bir kez ekrana yazılır. Komut tekrar çalıştırılabilir; hesaplar yeniden açılmaz, yalnızca parola güncellenir.
+
+```bash
+python manage.py demo_hesaplari --password "<en az 8 karakterlik bir parola>"
+```
+
+| Kullanıcı adı | Rol | Demo için durumu |
+|---|---|---|
+| `admin` | Admin | Personel, ayarlar ve tüm ekranlar |
+| `kutuphaneci` | Kütüphaneci | Ödünç/iade, üyeler, geciken listesi |
+| `uye1@kutuphane.test` | Üye | En uzun ödünç geçmişli seed üyesi (öneriler dolu); elinde 1 aktif ödünç |
+| `uye2@kutuphane.test` | Üye | Elinde 6 gündür geciken 1 ödünç (geciken listesi, borç, iadede ceza) |
+
+Personelin arayüzden açtığı hesaplar geçici parolayla açılır ve ilk girişte parola değiştirmek zorundadır (K-4). Demo hesapları bu zorunluluğa takılmaz.
+
 ## Arayüz (Node.js LTS)
 
 ```bash
@@ -65,15 +82,43 @@ python ml/assistant/check_data.py         # asistan verisi kontrolü
 |---|---|
 | `GET /api/kimlik/csrf/` | CSRF çerezini yazar (arayüz girişten önce çağırır) |
 | `POST /api/kimlik/login/`, `POST /api/kimlik/logout/` | Oturum açma/kapama; dakikada 5 deneme (K-1) |
-| `GET /api/kimlik/me/` | Oturumdaki kullanıcı, rolleri ve üye kaydı |
+| `GET /api/kimlik/me/` | Oturumdaki kullanıcı, rolleri, üye kaydı ve `must_change_password` |
 | `/api/kimlik/staff/` | Personel hesapları; yalnızca Admin. Oluşturmada geçici parola bir kez döner (K-3) |
+| `POST /api/kimlik/password/` | Parola değiştirme `{"old_password", "new_password"}`; oturum açık kalır (K-4) |
+| `POST /api/kimlik/password-reset/` | `{"email"}`: kayıtlıysa sıfırlama bağlantısı gönderir; yanıt her durumda aynı (K-5) |
+| `POST /api/kimlik/password-reset/confirm/` | `{"uid", "token", "new_password"}`: bağlantıdaki token ile yeni parola; 1 saat geçerli, tek kullanımlık (K-5) |
 | `/api/uyelik/members/?search=&status=` | Üye kaydı + giriş hesabı, arama, düzenleme; yalnızca personel (U-1, U-2) |
 | `POST /api/uyelik/members/<id>/suspend/`, `.../activate/` | Elle askıya alma / aktifleştirme (U-3) |
 | `POST /api/uyelik/members/<id>/create-account/` | Hesabı olmayan üyeye (ör. seed üyesi) giriş hesabı |
-| `GET /api/odunc/loans/?status=&member=&copy=` | Ödünçler; üye yalnızca kendisininkini görür, başkasınınkine 404 (K-2) |
+| `GET /api/uyelik/members/<id>/summary/` | Üye özeti: ödünç sayıları, borç, ödünç engelleri; yalnızca personel (U-4) |
+| `GET /api/uyelik/me/`, `PATCH /api/uyelik/me/` | Üyenin kendi profili ve özeti; yalnızca telefon değiştirilebilir (U-5) |
+| `GET /api/odunc/loans/?status=&member=&copy=` | Ödünçler; üye yalnızca kendisininkini görür, başkasınınkine 404 (K-2). `status` herkes, `member`/`copy` personel |
 | `POST /api/odunc/loans/` | Ödünç verme `{"member": 5, "barcode": "KB000012"}`; yalnızca personel (O-1) |
-| `POST /api/odunc/loans/<id>/return/` | İade alma; yalnızca personel (O-2) |
+| `POST /api/odunc/loans/<id>/return/` | İade alma; yalnızca personel. Yanıtta `late_fee` ve `reserved_for` (O-2) |
 | `POST /api/odunc/loans/<id>/renew/` | Süre uzatma; üye kendi ödüncünü, personel hepsini (O-3) |
+| `GET /api/odunc/loans/overdue/?member=` | Geciken ödünçler, en çok geciken önce; gecikme günü ve biriken ceza ile (O-4) |
+| `POST /api/odunc/loans/return-by-barcode/` | Barkodla iade `{"barcode"}`; hızlı işlem ekranı kullanır (O-5) |
+
+Geçici parolayla giriş yapan kullanıcı parolasını değiştirene kadar diğer API istekleri `403 {"code": "password_change_required"}` alır (`kimlik/middleware.py`). Arayüz bu kullanıcıyı `/parola` ekranına yönlendirir.
+
+Parola sıfırlama e-postası geliştirmede gönderilmez, `runserver` konsoluna yazılır (`EMAIL_BACKEND` console). Bağlantı `FRONTEND_URL` (`http://localhost:5173`) adresine gider.
+
+İade akışı dört modüle dokunur ve tek transaction'dadır: ödünç kapanır → `ceza.gecikme_cezasi_olustur` (borç limite ulaşırsa üye askıya alınır) → `rezervasyon.siradakine_ayir`. Ödünç vermede borç `ceza.uye_borcu`'dan okunur. Ortak entegrasyon testi: `odunc/tests/test_iade_akisi.py`.
+
+Ödünç süresi, aktif ödünç sınırı, uzatma hakkı ve süresi Ayarlar'dan (Y-1: `loan_period_days`, `max_active_loans`, `max_renewals`, `renew_days`) okunur; borç limiti ceza modülünden (`ceza.borc_limiti()`). Ödünç verme `ODUNC_VERILDI` olayını yayınlar (üyeye bildirim, kitap önerilerden çıkar). Giriş, hesap açma, rol ve parola işlemleri, üye kaydı ve elle askı, ödünç/iade/uzatma audit log'a yapan personelle yazılır (`odunc/tests/test_ayar_audit_olay.py`, `kimlik/tests/test_audit.py`).
+
+## Ekranlar (kimlik, üyelik, ödünç)
+
+| Yol | Rol | Ekran |
+|---|---|---|
+| `/giris`, `/parola-sifirla`, `/parola-sifirla/:uid/:token` | Herkes | Giriş, parolamı unuttum, yeni parola (K-1, K-5) |
+| `/parola` | Giriş yapmış | Parola değiştirme; geçici parolada zorunlu ve menüsüz (K-4) |
+| `/hizli-islem` | Personel | Barkodla hızlı ödünç ve iade, işlem günlüğü (O-5) |
+| `/odunc` | Personel | Ödünç kayıtları, iade ve süre uzatma (O-1..O-3) |
+| `/gecikenler` | Personel | Geciken ödünçler (O-4) |
+| `/uyeler`, `/uyeler/:id` | Personel | Üye listesi; üye detayı: özet, ödünç ve ceza geçmişi (U-1..U-4) |
+| `/profil`, `/oduncler` | Üye | Profilim: bilgiler, borç, elimdeki kitaplar, cezalarım; ödünç geçmişim (U-5, O-3) |
+| `/personel` | Admin | Personel hesapları (K-3) |
 
 Rol ve yetki için ortak sınıflar `kimlik/permissions.py` (`IsAdmin`, `IsStaff`, `IsStaffOrReadOnly`) ve `kimlik/roles.py` (`is_staff_user`, `own_records`) içindedir.
 

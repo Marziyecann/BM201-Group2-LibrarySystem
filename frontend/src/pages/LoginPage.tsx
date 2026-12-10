@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
 
 import { useLogin, useMe } from "@/auth/auth";
 import { ErrorAlert } from "@/components/feedback";
@@ -59,6 +59,9 @@ export function LoginPage() {
             <Button type="submit" disabled={login.isPending}>
               {login.isPending ? "Giriş yapılıyor…" : "Giriş yap"}
             </Button>
+            <Link className="text-center text-sm text-primary underline" to="/parola-sifirla">
+              Parolamı unuttum
+            </Link>
           </form>
         </CardContent>
       </Card>
