@@ -9,3 +9,7 @@ class OneriKitapSerializer(serializers.ModelSerializer):
     class Meta:
         model = Book
         fields = ["id", "title", "turkish_title", "author_names", "year"]
+
+
+class TurTercihiSerializer(serializers.Serializer):
+    categories = serializers.ListField(child=serializers.IntegerField(min_value=1))
