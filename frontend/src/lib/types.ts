@@ -420,6 +420,18 @@ export type RecommendationResponse = {
   results: RecommendedBook[];
 };
 
+export type TurTercihi = {
+  categories: { id: number; name: string }[];
+  min: number;
+};
+
+export type YeniGelenlerResponse = {
+  member: number;
+  days: number;
+  preferred: boolean;
+  results: RecommendedBook[];
+};
+
 export type NotificationType = "ODUNC_VERILDI" | "NUSHA_AYRILDI" | "UYE_ASKIYA_ALINDI" | "UYE_AKTIFLESTI";
 
 export type NotificationItem = {
