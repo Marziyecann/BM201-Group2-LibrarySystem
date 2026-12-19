@@ -64,3 +64,4 @@ python manage.py retrain [--zorla]                                # haftalık ö
 | Python | 3.12 | Eğitim bilgisayarında 3.13 ile test edildi | – |
 | Rapor örneği | "1984 müsait mi?" | 1984 alt kümede yok | Enes |
 | Yeni gelenler yeri (7.3) | Ana sayfada | Öneriler sayfasında; NewArrivals bileşeni ana sayfaya eklenebilir (HomePage Güray'ın) | Taha |
+| Tür tercihi yeri (7.3) | Üyenin ilk girişinde | Öneriler sayfasında kart; 3'ten az tür seçiliyse açık gelir | Taha |
