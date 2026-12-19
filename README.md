@@ -193,6 +193,7 @@ python manage.py retrain                    # haftalık: ALS + item-kNN'i yenide
 python manage.py update_suspensions        # borcu limite ulaşan üyeyi askıya alır, düşeni aktifleştirir
 python manage.py expire_reservations       # alma süresi dolan Hazır rezervasyonları kapatır, nüshayı sıradakine ayırır (R-4)
 python ml/training/train_recommender.py     # öneri modeli karşılaştırması -> ml/results/recommender_comparison.md
+python ml/training/recommender_experiments.py   # ek deneyler: geniş arama ve "tüm puanlar" (yalnızca doğrulama, ~1-3 dk)
 python ml/training/train_assistant.py       # asistan (TF-IDF + BERTurk -> ONNX) eğitimi -> ml/results/assistant_comparison.md
 python manage.py download_models            # GitHub Releases'tan model dosyalarını ml/artifacts/ altına indirir
 pytest -p no:django ml/tests                # sıralama metrikleri, modeller ve asistan birim testleri
