@@ -1,0 +1,387 @@
+{
+  "date": "2026-12-19",
+  "data": {
+    "members": 3000,
+    "books": 1985,
+    "train": 35253,
+    "val": 5072,
+    "low_ratings": 13024
+  },
+  "selected": {
+    "Populerlik": {},
+    "Item-kNN": {
+      "k_neighbors": 200
+    },
+    "ALS": {
+      "factors": 128,
+      "regularization": 10.0,
+      "alpha": 20.0,
+      "iterations": 15
+    }
+  },
+  "genis_arama": {
+    "Item-kNN": [
+      {
+        "params": {
+          "k_neighbors": 100
+        },
+        "precision@10": 0.03036666666666667,
+        "recall@10": 0.1820277777777778,
+        "ndcg@10": 0.1127100895792756,
+        "coverage": 0.8267002518891687,
+        "users": 3000,
+        "fit_seconds": 0.06
+      },
+      {
+        "params": {
+          "k_neighbors": 200
+        },
+        "precision@10": 0.031033333333333333,
+        "recall@10": 0.18425,
+        "ndcg@10": 0.11377240437077318,
+        "coverage": 0.7788413098236776,
+        "users": 3000,
+        "fit_seconds": 0.06
+      },
+      {
+        "params": {
+          "k_neighbors": 300
+        },
+        "precision@10": 0.031033333333333333,
+        "recall@10": 0.18513888888888888,
+        "ndcg@10": 0.11414658141375317,
+        "coverage": 0.7586901763224181,
+        "users": 3000,
+        "fit_seconds": 0.06
+      },
+      {
+        "params": {
+          "k_neighbors": 500
+        },
+        "precision@10": 0.0316,
+        "recall@10": 0.1891388888888889,
+        "ndcg@10": 0.1151027300315922,
+        "coverage": 0.7370277078085642,
+        "users": 3000,
+        "fit_seconds": 0.04
+      },
+      {
+        "params": {
+          "k_neighbors": 1000
+        },
+        "precision@10": 0.03133333333333333,
+        "recall@10": 0.1874444444444444,
+        "ndcg@10": 0.11431361544178711,
+        "coverage": 0.7239294710327456,
+        "users": 3000,
+        "fit_seconds": 0.04
+      }
+    ],
+    "ALS": [
+      {
+        "params": {
+          "factors": 128,
+          "regularization": 10.0,
+          "alpha": 20.0,
+          "iterations": 15
+        },
+        "precision@10": 0.0268,
+        "recall@10": 0.15963888888888889,
+        "ndcg@10": 0.09852335985990068,
+        "coverage": 0.6685138539042821,
+        "users": 3000,
+        "fit_seconds": 10.95
+      },
+      {
+        "params": {
+          "factors": 128,
+          "regularization": 10.0,
+          "alpha": 40.0,
+          "iterations": 15
+        },
+        "precision@10": 0.02596666666666667,
+        "recall@10": 0.15375,
+        "ndcg@10": 0.09565657628523863,
+        "coverage": 0.7612090680100756,
+        "users": 3000,
+        "fit_seconds": 10.64
+      },
+      {
+        "params": {
+          "factors": 128,
+          "regularization": 30.0,
+          "alpha": 20.0,
+          "iterations": 15
+        },
+        "precision@10": 0.028666666666666667,
+        "recall@10": 0.17191666666666666,
+        "ndcg@10": 0.1032611533978715,
+        "coverage": 0.5536523929471032,
+        "users": 3000,
+        "fit_seconds": 11.5
+      },
+      {
+        "params": {
+          "factors": 128,
+          "regularization": 30.0,
+          "alpha": 40.0,
+          "iterations": 15
+        },
+        "precision@10": 0.02793333333333333,
+        "recall@10": 0.16627777777777777,
+        "ndcg@10": 0.10166180686589128,
+        "coverage": 0.6554156171284635,
+        "users": 3000,
+        "fit_seconds": 11.37
+      },
+      {
+        "params": {
+          "factors": 128,
+          "regularization": 100.0,
+          "alpha": 20.0,
+          "iterations": 15
+        },
+        "precision@10": 0.028600000000000004,
+        "recall@10": 0.17208333333333334,
+        "ndcg@10": 0.09977431688122018,
+        "coverage": 0.1894206549118388,
+        "users": 3000,
+        "fit_seconds": 10.68
+      },
+      {
+        "params": {
+          "factors": 128,
+          "regularization": 100.0,
+          "alpha": 40.0,
+          "iterations": 15
+        },
+        "precision@10": 0.030333333333333334,
+        "recall@10": 0.18236111111111108,
+        "ndcg@10": 0.10642059333895407,
+        "coverage": 0.3486146095717884,
+        "users": 3000,
+        "fit_seconds": 11.05
+      },
+      {
+        "params": {
+          "factors": 128,
+          "regularization": 300.0,
+          "alpha": 20.0,
+          "iterations": 15
+        },
+        "precision@10": 0.016066666666666667,
+        "recall@10": 0.09663888888888887,
+        "ndcg@10": 0.05689064597248906,
+        "coverage": 0.016120906801007556,
+        "users": 3000,
+        "fit_seconds": 8.79
+      },
+      {
+        "params": {
+          "factors": 128,
+          "regularization": 300.0,
+          "alpha": 40.0,
+          "iterations": 15
+        },
+        "precision@10": 0.021433333333333335,
+        "recall@10": 0.12791666666666668,
+        "ndcg@10": 0.07516434227631981,
+        "coverage": 0.06095717884130982,
+        "users": 3000,
+        "fit_seconds": 8.64
+      },
+      {
+        "params": {
+          "factors": 256,
+          "regularization": 10.0,
+          "alpha": 20.0,
+          "iterations": 15
+        },
+        "precision@10": 0.023866666666666668,
+        "recall@10": 0.13986111111111107,
+        "ndcg@10": 0.09154769769734965,
+        "coverage": 0.87455919395466,
+        "users": 3000,
+        "fit_seconds": 53.32
+      },
+      {
+        "params": {
+          "factors": 256,
+          "regularization": 10.0,
+          "alpha": 40.0,
+          "iterations": 15
+        },
+        "precision@10": 0.022233333333333334,
+        "recall@10": 0.13002777777777777,
+        "ndcg@10": 0.0860304569452928,
+        "coverage": 0.9289672544080605,
+        "users": 3000,
+        "fit_seconds": 51.73
+      },
+      {
+        "params": {
+          "factors": 256,
+          "regularization": 30.0,
+          "alpha": 20.0,
+          "iterations": 15
+        },
+        "precision@10": 0.029733333333333334,
+        "recall@10": 0.1779722222222222,
+        "ndcg@10": 0.11085970899904161,
+        "coverage": 0.6806045340050377,
+        "users": 3000,
+        "fit_seconds": 51.51
+      },
+      {
+        "params": {
+          "factors": 256,
+          "regularization": 30.0,
+          "alpha": 40.0,
+          "iterations": 15
+        },
+        "precision@10": 0.028366666666666665,
+        "recall@10": 0.1673611111111111,
+        "ndcg@10": 0.10524131783553826,
+        "coverage": 0.8085642317380353,
+        "users": 3000,
+        "fit_seconds": 50.66
+      },
+      {
+        "params": {
+          "factors": 256,
+          "regularization": 100.0,
+          "alpha": 20.0,
+          "iterations": 15
+        },
+        "precision@10": 0.028633333333333334,
+        "recall@10": 0.17263888888888887,
+        "ndcg@10": 0.0999196173704705,
+        "coverage": 0.19093198992443325,
+        "users": 3000,
+        "fit_seconds": 54.79
+      },
+      {
+        "params": {
+          "factors": 256,
+          "regularization": 100.0,
+          "alpha": 40.0,
+          "iterations": 15
+        },
+        "precision@10": 0.030833333333333334,
+        "recall@10": 0.18475,
+        "ndcg@10": 0.10741754794773245,
+        "coverage": 0.3526448362720403,
+        "users": 3000,
+        "fit_seconds": 51.69
+      },
+      {
+        "params": {
+          "factors": 256,
+          "regularization": 300.0,
+          "alpha": 20.0,
+          "iterations": 15
+        },
+        "precision@10": 0.0161,
+        "recall@10": 0.09725,
+        "ndcg@10": 0.05727973870813447,
+        "coverage": 0.016120906801007556,
+        "users": 3000,
+        "fit_seconds": 54.23
+      },
+      {
+        "params": {
+          "factors": 256,
+          "regularization": 300.0,
+          "alpha": 40.0,
+          "iterations": 15
+        },
+        "precision@10": 0.021400000000000002,
+        "recall@10": 0.12775,
+        "ndcg@10": 0.07511568422788956,
+        "coverage": 0.06095717884130982,
+        "users": 3000,
+        "fit_seconds": 53.61
+      }
+    ]
+  },
+  "tum_puanlar": {
+    "Populerlik": {
+      "olumlu": {
+        "precision@10": 0.013566666666666668,
+        "recall@10": 0.08091666666666666,
+        "ndcg@10": 0.04829117706316083,
+        "coverage": 0.012090680100755667,
+        "users": 3000,
+        "fit_seconds": 0.0
+      },
+      "tum_puanlar": {
+        "precision@10": 0.013766666666666665,
+        "recall@10": 0.08216666666666665,
+        "ndcg@10": 0.04942825755099527,
+        "coverage": 0.012594458438287154,
+        "users": 3000,
+        "fit_seconds": 0.0
+      },
+      "tum_puanlar_ayni_maske": {
+        "precision@10": 0.012866666666666667,
+        "recall@10": 0.07622222222222222,
+        "ndcg@10": 0.04637661010880283,
+        "coverage": 0.011586901763224182,
+        "users": 3000,
+        "fit_seconds": 0.0
+      }
+    },
+    "Item-kNN": {
+      "olumlu": {
+        "precision@10": 0.031033333333333333,
+        "recall@10": 0.18425,
+        "ndcg@10": 0.11377240437077318,
+        "coverage": 0.7788413098236776,
+        "users": 3000,
+        "fit_seconds": 0.05
+      },
+      "tum_puanlar": {
+        "precision@10": 0.030533333333333336,
+        "recall@10": 0.18405555555555556,
+        "ndcg@10": 0.11392408344302106,
+        "coverage": 0.6211586901763224,
+        "users": 3000,
+        "fit_seconds": 0.05
+      },
+      "tum_puanlar_ayni_maske": {
+        "precision@10": 0.02696666666666667,
+        "recall@10": 0.16024999999999998,
+        "ndcg@10": 0.09727173867694185,
+        "coverage": 0.802015113350126,
+        "users": 3000,
+        "fit_seconds": 0.06
+      }
+    },
+    "ALS": {
+      "olumlu": {
+        "precision@10": 0.0268,
+        "recall@10": 0.15963888888888889,
+        "ndcg@10": 0.09852335985990068,
+        "coverage": 0.6685138539042821,
+        "users": 3000,
+        "fit_seconds": 8.41
+      },
+      "tum_puanlar": {
+        "precision@10": 0.027100000000000003,
+        "recall@10": 0.163,
+        "ndcg@10": 0.10044281964426811,
+        "coverage": 0.6790931989924434,
+        "users": 3000,
+        "fit_seconds": 11.26
+      },
+      "tum_puanlar_ayni_maske": {
+        "precision@10": 0.019566666666666666,
+        "recall@10": 0.11458333333333333,
+        "ndcg@10": 0.05695254937316929,
+        "coverage": 0.8141057934508816,
+        "users": 3000,
+        "fit_seconds": 11.63
+      }
+    }
+  }
+}
