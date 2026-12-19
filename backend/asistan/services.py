@@ -252,7 +252,6 @@ def mesaj_yanitla(message: str, user) -> dict:
                 "book_suggestions": suggestions,
                 "options": [],
             }
-        # shortcut: Taha /oneriler sayfasini ekleyince dogrudan oraya acilir.
         return {
             "model_loaded": True,
             "understood": True,
@@ -302,7 +301,6 @@ def mesaj_yanitla(message: str, user) -> dict:
                 reply = f"Toplam borcunuz: {total} TL (ödenmemiş ceza: {unpaid} TL, biriken gecikme: {accrued} TL)."
         else:
             reply = "Ceza ve borç bilgilerinizi cezalar sayfasından inceleyebilirsiniz."
-        # shortcut: Taha /cezalar sayfasini ekleyince dogrudan oraya acilir.
         return {
             "model_loaded": True,
             "understood": True,
