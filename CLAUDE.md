@@ -21,6 +21,7 @@ cd backend && pytest                          # backend testleri
 pytest -p no:django ml/tests                  # ML testleri (repo kökünden)
 python ml/training/train_recommender.py       # öneri modeli karşılaştırması -> ml/results/
 python manage.py refresh_recommendations | update_suspensions   # gece komutları
+python manage.py gece_isleri                                      # tüm gece işleri (Görev Zamanlayıcı: scripts/zamanlayici_kur.ps1)
 python manage.py retrain [--zorla]                                # haftalık öneri modeli eğitimi (7.5)
 ```
 
@@ -62,3 +63,4 @@ python manage.py retrain [--zorla]                                # haftalık ö
 | Yeniden eğitim (7.5) | Haftalık retrain, gece aktif modelle hesap | Plandaki gibi. Ek olarak her sürüm iki dosya: yalnızca eğitim kısmıyla eğitilen değerlendirme modeli (karşılaştırmada sızıntı olmasın diye) ve tüm ödünçlerle eğitilen yayın modeli; gece üye vektörleri fold-in ile güncel ödünçlerden hesaplanır | Taha |
 | Python | 3.12 | Eğitim bilgisayarında 3.13 ile test edildi | – |
 | Rapor örneği | "1984 müsait mi?" | 1984 alt kümede yok | Enes |
+| Yeni gelenler yeri (7.3) | Ana sayfada | Öneriler sayfasında; NewArrivals bileşeni ana sayfaya eklenebilir (HomePage Güray'ın) | Taha |

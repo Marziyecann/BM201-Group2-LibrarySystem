@@ -174,3 +174,55 @@ def test_gecersiz_filtre_400(bildirimler):
 
 def test_anonim_erisim_reddedilir(client):
     assert client.get(URL).status_code in (401, 403)
+
+
+# --------------------------------------------------------------------------- B-2 e-posta bildirimi
+def test_odunc_verildi_eposta_gonderir(django_user_model, mailoutbox, django_capture_on_commit_callbacks):
+    user = django_user_model.objects.create_user("ayse_mail", password="x")
+    member = Member.objects.create(name="Ayşe", email="ayse@example.com", user=user)
+    loan = make_loan(member, due=date(2026, 12, 13))
+    with django_capture_on_commit_callbacks(execute=True):
+        olaylar.yayinla(olaylar.ODUNC_VERILDI, loan=loan)
+    assert len(mailoutbox) == 1
+    assert mailoutbox[0].subject == f"Ödünç verildi: «{loan.copy.book.title}»"
+    assert mailoutbox[0].to == ["ayse@example.com"]
+
+
+def test_eposta_bos_ve_hesapsiz_uye_davranisi(uye, mailoutbox, django_capture_on_commit_callbacks):
+    # uye fixture'inda e-posta bos: ileti gitmez
+    with django_capture_on_commit_callbacks(execute=True):
+        olaylar.yayinla(olaylar.ODUNC_VERILDI, loan=make_loan(uye, due=date(2026, 12, 13)))
+    assert len(mailoutbox) == 0
+
+    # hesabi (user) olmayan ama e-postasi olan uye: e-posta gider, Notification yazilmaz
+    Notification.objects.all().delete()
+    hesapsiz = Member.objects.create(name="Hesapsız", email="hesapsiz@example.com")
+    with django_capture_on_commit_callbacks(execute=True):
+        olaylar.yayinla(olaylar.ODUNC_VERILDI, loan=make_loan(hesapsiz, due=date(2026, 12, 13)))
+    assert len(mailoutbox) == 1 and mailoutbox[0].to == ["hesapsiz@example.com"]
+    assert not Notification.objects.exists()
+
+
+def test_borc_askiya_alininca_eposta_gider(django_user_model, mailoutbox, django_capture_on_commit_callbacks):
+    user = django_user_model.objects.create_user("borclu_mail", password="x")
+    member = Member.objects.create(name="Ayşe", email="ayse@example.com", user=user)
+    with django_capture_on_commit_callbacks(execute=True):
+        ceza.gecikme_cezasi_olustur(make_loan(member, due=date(2026, 10, 1), returned=date(2026, 11, 1)), TODAY)
+    assert len(mailoutbox) == 1
+    assert mailoutbox[0].subject == "Üyeliğiniz askıya alındı"
+    assert mailoutbox[0].to == ["ayse@example.com"]
+
+
+def test_eposta_hatasi_bildirimi_geri_almaz(
+    django_user_model, monkeypatch, django_capture_on_commit_callbacks
+):
+    def bozuk_mail(*args, **kwargs):
+        raise RuntimeError("smtp hatasi")
+
+    monkeypatch.setattr("bildirim.services.send_mail", bozuk_mail)
+    user = django_user_model.objects.create_user("hatali_mail", password="x")
+    member = Member.objects.create(name="Ayşe", email="ayse@example.com", user=user)
+    loan = make_loan(member, due=date(2026, 12, 13))
+    with django_capture_on_commit_callbacks(execute=True):
+        olaylar.yayinla(olaylar.ODUNC_VERILDI, loan=loan)
+    assert Notification.objects.filter(user=user, type=Notification.Type.ODUNC_VERILDI).count() == 1

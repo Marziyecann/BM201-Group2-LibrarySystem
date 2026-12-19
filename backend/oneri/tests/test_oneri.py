@@ -214,3 +214,108 @@ def test_dogrulama_kumesi_bossa_karsilastirmadan_aktif_yapar():
     services.yeniden_egit()
     als_run, _ = services.yeniden_egit()
     assert als_run.is_active and als_run.metrics["val"] is None and "boş" in als_run.metrics["decision"]
+
+
+# --------------------------------------------------------------------------- ML-3 tur tercihi ve ML-4 yeni gelenler
+def test_tur_tercihleri_get_ve_put(api_client, kutuphane):
+    _, _, fantastik = kutuphane
+    tarih = Category.objects.create(name="Tarih")
+    bilim = Category.objects.create(name="Bilim")
+    client = api_client()
+    member = Member.objects.create(name="Tercih Uyesi", user=client.user)
+
+    r = client.get(f"{URL}tercihler/")
+    assert r.status_code == 200 and r.data == {"categories": [], "min": 3}
+
+    r = client.put(f"{URL}tercihler/", {"categories": [tarih.id, fantastik.id, bilim.id]}, format="json")
+    assert r.status_code == 200
+    assert r.data["min"] == 3
+    assert [c["name"] for c in r.data["categories"]] == ["Bilim", "Fantastik", "Tarih"]
+    assert set(member.categories.values_list("id", flat=True)) == {bilim.id, fantastik.id, tarih.id}
+    assert AuditLog.objects.filter(action="UYE_GUNCELLENDI", entity_id=str(member.pk)).exists()
+
+
+def test_tur_tercihleri_gecersiz_girdiler_400(api_client, kutuphane):
+    _, _, fantastik = kutuphane
+    tarih = Category.objects.create(name="Tarih")
+    bilim = Category.objects.create(name="Bilim")
+    client = api_client()
+    Member.objects.create(name="Uye", user=client.user)
+
+    assert client.put(f"{URL}tercihler/", {"categories": [fantastik.id, tarih.id]}, format="json").status_code == 400
+    assert client.put(f"{URL}tercihler/", {"categories": [fantastik.id, tarih.id, 99999]}, format="json").status_code == 400
+    assert client.put(f"{URL}tercihler/", {"categories": "x"}, format="json").status_code == 400
+    assert client.put(f"{URL}tercihler/", {"categories": [fantastik.id, fantastik.id, bilim.id]}, format="json").status_code == 400
+
+
+def test_tur_tercihleri_yetki(api_client, client):
+    staff = api_client("Kütüphaneci")
+    assert staff.get(f"{URL}tercihler/").status_code == 404
+    assert staff.put(f"{URL}tercihler/", {"categories": [1, 2, 3]}, format="json").status_code == 404
+    assert client.get(f"{URL}tercihler/").status_code in (401, 403)
+    assert client.put(f"{URL}tercihler/", {"categories": [1, 2, 3]}, format="json").status_code in (401, 403)
+
+
+def test_tur_tercihi_sonrasi_tur_stratejisi_secilir(kutuphane):
+    _, _, fantastik = kutuphane
+    tarih = Category.objects.create(name="Tarih")
+    bilim = Category.objects.create(name="Bilim")
+    yeni = Member.objects.create(name="Yeni Uye")
+    services.tur_tercihlerini_kaydet(yeni, [fantastik.id, tarih.id, bilim.id])
+    assert isinstance(services.oneri_stratejisi_sec(yeni), services.TurStratejisi)
+
+
+def test_yeni_gelenler_filtre_ve_siralama(api_client):
+    now = timezone.now()
+    tercih_turu = Category.objects.create(name="Roman")
+    diger_tur = Category.objects.create(name="Siir")
+
+    yeni_1 = Book.objects.create(title="Yeni 1")
+    yeni_2 = Book.objects.create(title="Yeni 2")
+    eski = Book.objects.create(title="Eski")
+    diger = Book.objects.create(title="Diger Tur")
+    odunc_alinan = Book.objects.create(title="Odunc Alinan")
+    pasif = Book.objects.create(title="Pasif", is_active=False)
+
+    for b in (yeni_1, yeni_2, eski, odunc_alinan, pasif):
+        b.categories.add(tercih_turu)
+    diger.categories.add(diger_tur)
+
+    Book.objects.filter(pk=yeni_1.pk).update(created_at=now - timedelta(days=5))
+    Book.objects.filter(pk=yeni_2.pk).update(created_at=now - timedelta(days=2))
+    Book.objects.filter(pk=eski.pk).update(created_at=now - timedelta(days=40))
+    Book.objects.filter(pk=diger.pk).update(created_at=now - timedelta(days=1))
+    Book.objects.filter(pk=odunc_alinan.pk).update(created_at=now - timedelta(days=3))
+    Book.objects.filter(pk=pasif.pk).update(created_at=now - timedelta(days=1))
+
+    client_tercihli = api_client()
+    uye_tercihli = Member.objects.create(name="Tercihli", user=client_tercihli.user)
+    uye_tercihli.categories.add(tercih_turu)
+    copy = Copy.objects.create(book=odunc_alinan, barcode="KB990001")
+    Loan.objects.create(copy=copy, member=uye_tercihli, loan_date=timezone.localdate(),
+                        due_date=timezone.localdate() + timedelta(days=14))
+
+    r = client_tercihli.get(f"{URL}yeni-gelenler/")
+    assert r.status_code == 200
+    assert r.data["days"] == 30 and r.data["preferred"] is True
+    assert [b["id"] for b in r.data["results"]] == [yeni_2.id, yeni_1.id]
+
+    client_tercihsiz = api_client(username="u_tercihsiz")
+    Member.objects.create(name="Tercihsiz", user=client_tercihsiz.user)
+    r2 = client_tercihsiz.get(f"{URL}yeni-gelenler/")
+    assert r2.status_code == 200 and r2.data["preferred"] is False
+    assert [b["id"] for b in r2.data["results"]] == [diger.id, yeni_2.id, odunc_alinan.id, yeni_1.id]
+
+
+def test_yeni_gelenler_yetki(api_client, kutuphane):
+    _, members, _ = kutuphane
+    staff = api_client("Kütüphaneci")
+    assert staff.get(f"{URL}yeni-gelenler/").status_code == 400
+    r_staff = staff.get(f"{URL}yeni-gelenler/", {"member": members[1].id})
+    assert r_staff.status_code == 200 and r_staff.data["member"] == members[1].id
+
+    client = api_client()
+    members[3].user = client.user
+    members[3].save()
+    r_uye = client.get(f"{URL}yeni-gelenler/", {"member": members[1].id})
+    assert r_uye.status_code == 200 and r_uye.data["member"] == members[3].id

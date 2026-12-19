@@ -1,10 +1,13 @@
-"""Oneri servis katmani (ML-1, ML-2; oneri raporu 6.3, 7.3).
+"""Oneri servis katmani (ML-1, ML-2, ML-3, ML-4; oneri raporu 6.3, 7.3).
 
 Strategy + Factory: istek aninda model calismaz. oneri_stratejisi_sec(uye) uc stratejiden birini secer:
 1. ALSStratejisi:        uyenin gece hesaplanmis onerisi varsa Recommendation tablosundan okunur
 2. TurStratejisi:        yoksa (or. o gun kayit olmus uye) secilen turlerde son bir yilin en cok odunc alinanlari
 3. PopulerlikStratejisi: tur tercihi de yoksa son bir yilin genel en cok odunc alinanlari
 Her stratejide uyenin daha once odunc aldigi ve hizmet disi kitaplar gosterilmez.
+
+- ML-3 (tur_tercihleri, tur_tercihlerini_kaydet): uyenin en az 3 tur tercihi secimi (Member.categories).
+- ML-4 (yeni_gelenler): uyenin tercih ettigi turlerde son 30 gunde eklenen kitaplar.
 
 Model yasam dongusu (7.5):
 - yeniden_egit (haftalik `retrain`): ALS ve item-kNN guncel odunc verisiyle egitilir; yeni model aktif modelle
@@ -24,7 +27,8 @@ from django.db import transaction
 from django.db.models import Count, Max, Q
 from django.utils import timezone
 
-from katalog.models import Book
+from config.api import IsKuraliHatasi
+from katalog.models import Book, Category
 from odunc.models import Loan
 
 from .models import ModelRun, Recommendation, SimilarBook
@@ -115,6 +119,45 @@ def odunc_alinan_kitabi_cikar(loan):
     """Observer abonesi (6.3, apps.OneriConfig.ready): "odunc verildi" olayinda odunc alinan kitap
     uyenin oneri listesinden hemen cikar. Stratejiler okuma aninda da odunc alinmis kitaplari disarida birakir."""
     Recommendation.objects.filter(member_id=loan.member_id, book_id=loan.copy.book_id).delete()
+
+
+# --------------------------------------------------------------------------- ML-3, ML-4
+class OneriHatasi(IsKuraliHatasi):
+    pass
+
+
+MIN_TUR_TERCIHI = 3
+YENI_GELEN_GUN = 30
+
+
+def tur_tercihleri(member):
+    return list(member.categories.order_by("name"))
+
+
+def tur_tercihlerini_kaydet(member, category_ids, user=None):
+    """ML-3: uye en az MIN_TUR_TERCIHI tur secer; yazma isi uyelik servisinden gecer (12.2)."""
+    ids = list(dict.fromkeys(category_ids))
+    if len(ids) < MIN_TUR_TERCIHI:
+        raise OneriHatasi(f"En az {MIN_TUR_TERCIHI} tür seçmelisiniz.")
+    mevcut = set(Category.objects.filter(id__in=ids).values_list("id", flat=True))
+    eksik = [i for i in ids if i not in mevcut]
+    if eksik:
+        raise OneriHatasi(f"Bilinmeyen tür: {', '.join(map(str, eksik))}")
+    from uyelik.services import uye_guncelle  # dongusel import riskine karsi fonksiyon icinde
+
+    uye_guncelle(member, yapan=user, categories=ids)
+    return tur_tercihleri(member)
+
+
+def yeni_gelenler(member, k=K, now=None):
+    """ML-4: uyenin tercih ettigi turlerde son YENI_GELEN_GUN gunde eklenen kitaplar.
+    Tercih yoksa tum turlerdeki yeni kitaplar doner."""
+    since = (now or timezone.now()) - timedelta(days=YENI_GELEN_GUN)
+    qs = _gosterilebilir(member).filter(created_at__gte=since)
+    tercihe_gore = member.categories.exists()
+    if tercihe_gore:
+        qs = qs.filter(categories__in=member.categories.all()).distinct()
+    return list(qs.order_by("-created_at", "-id")[:k]), tercihe_gore
 
 
 # --------------------------------------------------------------------------- model dosyalari

@@ -152,9 +152,13 @@ Rol ve yetki için ortak sınıflar `kimlik/permissions.py` (`IsAdmin`, `IsStaff
 | `POST /api/ceza/<id>/iptal/` | Gerekçeli iptal (`{"reason": ...}`), yalnızca Admin (C-4) |
 | `GET /api/oneri/` | "Sana önerilenler": ALS → tür tercihi → popülerlik stratejisi; personel `?member=<id>` (ML-1) |
 | `GET /api/oneri/benzer/<kitap>/` | "Bu kitabı alanlar şunları da aldı" (item-kNN) (ML-2) |
+| `GET/PUT /api/oneri/tercihler/` | Üyenin tür tercihleri; en az 3 tür, yalnızca üye (ML-3) |
+| `GET /api/oneri/yeni-gelenler/` | Son 30 günde tercih edilen türlerde eklenen kitaplar; personel `?member=<id>` (ML-4) |
 | `GET /api/bildirim/?is_read=true\|false` | Kullanıcının kendi bildirimleri; başkasınınkine 404 (B-1) |
 | `GET /api/bildirim/okunmamis/` | Okunmamış bildirim sayısı (`{"count": n}`) |
 | `POST /api/bildirim/<id>/okundu/`, `POST /api/bildirim/hepsini_oku/` | Bildirimi ya da hepsini okundu yapar |
+
+E-posta bildirimleri (B-2) geliştirmede `EMAIL_BACKEND` console backend ile sunucu terminaline yazılır.
 
 ## API (nüsha ve rezervasyon)
 
@@ -183,6 +187,7 @@ Rol ve yetki için ortak sınıflar `kimlik/permissions.py` (`IsAdmin`, `IsStaff
 ## Gece komutları ve öneri modeli
 
 ```bash
+python manage.py gece_isleri               # update_suspensions + expire_reservations + refresh_recommendations; biri hata verse de diğerleri çalışır
 python manage.py refresh_recommendations   # gece: aktif modellerle öneri ve benzer kitap tablolarını yazar (~2 sn; model yoksa bir kez eğitir)
 python manage.py retrain                    # haftalık: ALS + item-kNN'i yeniden eğitir, doğrulamada aktif modelden kötü değilse aktif yapar (~20 sn)
 python manage.py update_suspensions        # borcu limite ulaşan üyeyi askıya alır, düşeni aktifleştirir
@@ -192,3 +197,5 @@ python ml/training/train_assistant.py       # asistan (TF-IDF + BERTurk -> ONNX)
 python manage.py download_models            # GitHub Releases'tan model dosyalarını ml/artifacts/ altına indirir
 pytest -p no:django ml/tests                # sıralama metrikleri, modeller ve asistan birim testleri
 ```
+
+Windows Görev Zamanlayıcı kurulumu: `powershell -ExecutionPolicy Bypass -File scripts\zamanlayici_kur.ps1` (her gece 02:00 `gece_isleri`, her pazar 03:00 `retrain`; loglar `%LOCALAPPDATA%\BM201Kutuphane`). Kaldırmak için `-Kaldir`.

@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { FinesPage } from "./FinesPage";
 import { NotificationBell, NotificationsPage } from "./NotificationsPage";
-import { RecommendationsPage } from "./RecommendationsPage";
+import { NewArrivals, RecommendationsPage } from "./RecommendationsPage";
 
 function renderPage(ui: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -38,6 +38,22 @@ const FINE = {
 
 const DEBT = {
   member: 10, unpaid_fines: "60.00", accrued_late_fees: "4.00", total: "64.00", limit: "50", status: "ASKIDA", suspension_reason: "BORC",
+};
+
+const CATEGORIES = [
+  { id: 1, name: "Fantastik", parent: null, parent_name: null, book_count: 10 },
+  { id: 2, name: "Bilim Kurgu", parent: null, parent_name: null, book_count: 8 },
+  { id: 3, name: "Tarih", parent: null, parent_name: null, book_count: 5 },
+  { id: 4, name: "Polisiye", parent: null, parent_name: null, book_count: 6 },
+];
+
+const THREE_PREFS = {
+  categories: [
+    { id: 1, name: "Fantastik" },
+    { id: 2, name: "Bilim Kurgu" },
+    { id: 3, name: "Tarih" },
+  ],
+  min: 3,
 };
 
 describe("Taha modulleri arayuz testleri", () => {
@@ -109,6 +125,11 @@ describe("Taha modulleri arayuz testleri", () => {
       "fetch",
       vi.fn(async (url: URL) => {
         if (url.pathname.endsWith("/kimlik/me/")) return jsonResp(ME.uye);
+        if (url.pathname.endsWith("/oneri/tercihler/")) return jsonResp(THREE_PREFS);
+        if (url.pathname.endsWith("/katalog/categories/")) return jsonResp(CATEGORIES);
+        if (url.pathname.endsWith("/oneri/yeni-gelenler/")) {
+          return jsonResp({ member: 10, days: 30, preferred: true, results: [] });
+        }
         return jsonResp({
           member: 10,
           strategy: "POPULERLIK",
@@ -127,6 +148,9 @@ describe("Taha modulleri arayuz testleri", () => {
   it("RecommendationsPage personel uye no girmeden istek atmaz", async () => {
     const fetchMock = vi.fn(async (url: URL) => {
       if (url.pathname.endsWith("/kimlik/me/")) return jsonResp(ME.kutuphaneci);
+      if (url.pathname.endsWith("/oneri/yeni-gelenler/")) {
+        return jsonResp({ member: 10, days: 30, preferred: false, results: [] });
+      }
       return jsonResp({ member: 10, strategy: "ALS", results: [] });
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -136,6 +160,132 @@ describe("Taha modulleri arayuz testleri", () => {
     expect(fetchMock.mock.calls.some(([u]) => (u as URL).pathname === "/api/oneri/")).toBe(false);
     await userEvent.setup().type(input, "10");
     expect(await screen.findByText("Size özel")).toBeTruthy();
+  });
+
+  it("TurTercihiCard tercihi olmayan uyede acik gelir, 3 tur secilince kaydeder (ML-3)", async () => {
+    document.cookie = "csrftoken=tok";
+    let saved = { categories: [] as { id: number; name: string }[], min: 3 };
+    const fetchMock = vi.fn(async (url: URL, init?: RequestInit) => {
+      if (url.pathname.endsWith("/kimlik/me/")) return jsonResp(ME.uye);
+      if (url.pathname.endsWith("/oneri/tercihler/")) {
+        if (init?.method === "PUT") {
+          const ids: number[] = JSON.parse(String(init.body)).categories;
+          saved = {
+            categories: CATEGORIES.filter((c) => ids.includes(c.id)).map((c) => ({ id: c.id, name: c.name })),
+            min: 3,
+          };
+          return jsonResp(saved);
+        }
+        return jsonResp(saved);
+      }
+      if (url.pathname.endsWith("/katalog/categories/")) return jsonResp(CATEGORIES);
+      if (url.pathname.endsWith("/oneri/yeni-gelenler/")) {
+        return jsonResp({ member: 10, days: 30, preferred: false, results: [] });
+      }
+      return jsonResp({ member: 10, strategy: "POPULERLIK", results: [] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderPage(<RecommendationsPage />);
+    expect(await screen.findByText("Size uygun kitapları önerebilmemiz için en az 3 tür seçin.")).toBeTruthy();
+    const user = userEvent.setup();
+    const saveBtn = screen.getByRole("button", { name: "Kaydet" }) as HTMLButtonElement;
+    expect(saveBtn.disabled).toBe(true);
+
+    await user.click(await screen.findByLabelText("Fantastik"));
+    await user.click(screen.getByLabelText("Bilim Kurgu"));
+    expect(saveBtn.disabled).toBe(true);
+
+    await user.click(screen.getByLabelText("Tarih"));
+    expect(saveBtn.disabled).toBe(false);
+
+    await user.click(saveBtn);
+    expect(await screen.findByText("Tür tercihleriniz kaydedildi.")).toBeTruthy();
+    const putCall = fetchMock.mock.calls.find(
+      ([u, init]) => (u as URL).pathname.endsWith("/oneri/tercihler/") && init?.method === "PUT",
+    );
+    expect(putCall).toBeTruthy();
+    expect(JSON.parse(String(putCall![1]!.body))).toEqual({ categories: [1, 2, 3] });
+  });
+
+  it("TurTercihiCard tercihi yeterli uyede kapali gelir ve Duzenle ile acilir (ML-3)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: URL) => {
+        if (url.pathname.endsWith("/kimlik/me/")) return jsonResp(ME.uye);
+        if (url.pathname.endsWith("/oneri/tercihler/")) return jsonResp(THREE_PREFS);
+        if (url.pathname.endsWith("/katalog/categories/")) return jsonResp(CATEGORIES);
+        if (url.pathname.endsWith("/oneri/yeni-gelenler/")) {
+          return jsonResp({ member: 10, days: 30, preferred: true, results: [] });
+        }
+        return jsonResp({ member: 10, strategy: "TUR", results: [] });
+      }),
+    );
+
+    renderPage(<RecommendationsPage />);
+    expect(await screen.findByText("Fantastik")).toBeTruthy();
+    expect(screen.getByText("Bilim Kurgu")).toBeTruthy();
+    expect(screen.getByText("Tarih")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Kaydet" })).toBeNull();
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Düzenle" }));
+    expect(await screen.findByRole("button", { name: "Kaydet" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Vazgeç" })).toBeTruthy();
+  });
+
+  it("NewArrivals kitap linkini, preferred metnini ve bos liste mesajini gosterir (ML-4)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResp({
+          member: 10,
+          days: 30,
+          preferred: true,
+          results: [{ id: 42, title: "Dune", turkish_title: "Dune", author_names: ["Frank Herbert"], year: 1965 }],
+        }),
+      ),
+    );
+
+    const { unmount } = renderPage(<NewArrivals />);
+    expect(await screen.findByText("Tercih ettiğiniz türlerde son 30 günde eklenen kitaplar")).toBeTruthy();
+    const link = await screen.findByRole("link", { name: "Dune" });
+    expect(link.getAttribute("href")).toBe("/kitap/42");
+    unmount();
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResp({ member: 10, days: 30, preferred: true, results: [] })),
+    );
+    renderPage(<NewArrivals />);
+    expect(await screen.findByText("Son 30 günde bu türlerde yeni kitap eklenmedi.")).toBeTruthy();
+  });
+
+  it("RecommendationsPage personel yeni-gelenler istegini uye no girmeden atmaz ve tercih kartini gormez", async () => {
+    const fetchMock = vi.fn(async (url: URL) => {
+      if (url.pathname.endsWith("/kimlik/me/")) return jsonResp(ME.kutuphaneci);
+      if (url.pathname.endsWith("/oneri/yeni-gelenler/")) {
+        return jsonResp({
+          member: 10,
+          days: 30,
+          preferred: false,
+          results: [{ id: 55, title: "Vakıf", turkish_title: "Vakıf", author_names: ["Isaac Asimov"], year: 1951 }],
+        });
+      }
+      return jsonResp({ member: 10, strategy: "ALS", results: [] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderPage(<RecommendationsPage />);
+    const input = await screen.findByLabelText("Üye no");
+    expect(fetchMock.mock.calls.some(([u]) => (u as URL).pathname.endsWith("/oneri/yeni-gelenler/"))).toBe(false);
+    expect(screen.queryByText("Tür tercihleriniz")).toBeNull();
+
+    await userEvent.setup().type(input, "10");
+    expect(await screen.findByRole("link", { name: "Vakıf" })).toBeTruthy();
+    const arrivalsCalls = fetchMock.mock.calls.filter(([u]) => (u as URL).pathname.endsWith("/oneri/yeni-gelenler/"));
+    expect(arrivalsCalls.length).toBeGreaterThan(0);
+    expect((arrivalsCalls[arrivalsCalls.length - 1][0] as URL).searchParams.get("member")).toBe("10");
+    expect(screen.queryByText("Tür tercihleriniz")).toBeNull();
   });
 
   it("NotificationsPage bildirimleri listeler ve okundu yapar; rozet okunmamis sayisini gosterir (B-1)", async () => {
