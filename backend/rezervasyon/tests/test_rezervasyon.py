@@ -268,3 +268,47 @@ def test_reservation_reads_dynamic_settings_from_y1():
     # Alma suresi 5 gun olmali
     ready = services.siradakine_ayir(b1.copies.get())
     assert timezone.now() + timedelta(days=4) < ready.pickup_deadline <= timezone.now() + timedelta(days=5)
+
+
+def test_assigned_copy_notifies_member(django_capture_on_commit_callbacks, mailoutbox):
+    from bildirim.models import Notification
+
+    _, member = member_client()
+    member.email = "ayse@example.com"
+    member.save()
+    book = borrowed_book()
+    services.rezervasyon_yap(member, book)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        services.siradakine_ayir(book.copies.get())
+
+    notification = Notification.objects.get(user=member.user)
+    assert notification.type == Notification.Type.NUSHA_AYRILDI
+    assert "Rezervasyonunuz hazır" in notification.message and "Dune" in notification.message
+    assert len(mailoutbox) == 1 and mailoutbox[0].to == ["ayse@example.com"]
+
+
+def test_no_notification_when_nobody_waits(django_capture_on_commit_callbacks):
+    from bildirim.models import Notification
+
+    member_client()
+    book = borrowed_book()
+    with django_capture_on_commit_callbacks(execute=True) as callbacks:
+        services.siradakine_ayir(book.copies.get())
+    assert callbacks == [] and not Notification.objects.exists()
+
+
+def test_expired_reservation_notifies_next_member(django_capture_on_commit_callbacks):
+    from bildirim.models import Notification
+
+    _, first = member_client()
+    _, second = member_client("mehmet")
+    book = borrowed_book()
+    services.rezervasyon_yap(first, book)
+    services.rezervasyon_yap(second, book)
+    with django_capture_on_commit_callbacks(execute=True):
+        services.siradakine_ayir(book.copies.get())
+        assert services.suresi_dolanlari_kapat(now=timezone.now() + timedelta(days=30)) == 1
+
+    assert Notification.objects.filter(user=first.user, type=Notification.Type.NUSHA_AYRILDI).count() == 1
+    assert Notification.objects.filter(user=second.user, type=Notification.Type.NUSHA_AYRILDI).count() == 1

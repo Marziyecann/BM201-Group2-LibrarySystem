@@ -4,12 +4,15 @@ Diger modullerin cagirdigi arayuz (oneri raporu 12.2):
 - siradakine_ayir(nusha): iade servisi, iade transaction'i icinde cagirir.
 - tamamla(nusha, uye): odunc servisi, ayrilmis nushayi uyeye verirken cagirir.
 - suresi_dolanlari_kapat(): expire_reservations gece komutu cagirir (R-4).
+
+Yayinlanan olay: bildirim.olaylar.NUSHA_AYRILDI (nusha siradaki uyeye ayrildiginda, B-1).
 """
 from datetime import timedelta
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from bildirim.olaylar import NUSHA_AYRILDI, yayinla
 from config.api import IsKuraliHatasi
 from katalog import services as nusha
 from katalog.models import Copy
@@ -82,7 +85,8 @@ def siradakine_ayir(copy):
         user=None,
         detail=f"{copy.barcode} → {siradaki.member.name}",
     )
-    # todo: B-1 (Taha) gelince "nusha ayrildi" olayi yayinlanip uyeye bildirim gidecek.
+    # Observer (6.3): bildirim modulu uyeye "Rezervasyonunuz hazir" bildirimi ve e-postasi gonderir.
+    yayinla(NUSHA_AYRILDI, reservation=siradaki)
     return siradaki
 
 
