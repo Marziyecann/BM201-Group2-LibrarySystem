@@ -93,7 +93,7 @@ SETTING_SPECS = [
         "unit": "TL",
         "value_type": "decimal",
         "default": "200",
-        "min": Decimal("0"),
+        "min": Decimal("1"),
         "max": Decimal("100000"),
     },
     {
