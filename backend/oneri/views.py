@@ -1,4 +1,5 @@
 from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import exceptions
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -8,7 +9,17 @@ from katalog.permissions import is_staff_user
 from uyelik.models import Member
 
 from . import services
-from .serializers import OneriKitapSerializer, TurTercihiSerializer
+from .serializers import (
+    BenzerKitapYanitSerializer,
+    OneriKitapSerializer,
+    OneriYanitSerializer,
+    TurTercihiSerializer,
+    TurTercihiYanitSerializer,
+    YeniGelenlerYanitSerializer,
+)
+
+# API dokumani (/api/docs/) icin; davranisi degistirmez.
+UYE_PARAMETRESI = OpenApiParameter("member", int, description="Üye numarası. Personel için zorunlu; üyede yok sayılır.")
 
 
 def _uye_sec(request):
@@ -28,6 +39,7 @@ class OneriView(APIView):
     """GET /api/oneri/  ML-1 "Sana onerilenler". Uye kendi listesini gorur; personel ?member=<id>.
     Yanitta hangi stratejinin kullanildigi da doner (ALS, TUR, POPULERLIK)."""
 
+    @extend_schema(parameters=[UYE_PARAMETRESI], responses=OneriYanitSerializer)
     def get(self, request):
         member = _uye_sec(request)
         strategy, books = services.uyeye_oner(member)
@@ -37,6 +49,7 @@ class OneriView(APIView):
 class BenzerKitapView(APIView):
     """GET /api/oneri/benzer/<kitap>/  ML-2 "Bu kitabi alanlar sunlari da aldi" (item-kNN)."""
 
+    @extend_schema(responses=BenzerKitapYanitSerializer)
     def get(self, request, book_id):
         book = get_object_or_404(Book, pk=book_id, is_active=True)
         return Response({"book": book.pk, "results": OneriKitapSerializer(services.benzer_kitaplar(book), many=True).data})
@@ -57,10 +70,12 @@ class TurTercihiView(APIView):
             "min": services.MIN_TUR_TERCIHI,
         }
 
+    @extend_schema(responses=TurTercihiYanitSerializer)
     def get(self, request):
         member = self._uye(request)
         return Response(self._yanit(services.tur_tercihleri(member)))
 
+    @extend_schema(request=TurTercihiSerializer, responses=TurTercihiYanitSerializer)
     def put(self, request):
         member = self._uye(request)
         serializer = TurTercihiSerializer(data=request.data)
@@ -74,6 +89,7 @@ class TurTercihiView(APIView):
 class YeniGelenlerView(APIView):
     """GET /api/oneri/yeni-gelenler/  ML-4 uyenin tercih ettigi turlerde son 30 gunde eklenen kitaplar."""
 
+    @extend_schema(parameters=[UYE_PARAMETRESI], responses=YeniGelenlerYanitSerializer)
     def get(self, request):
         member = _uye_sec(request)
         books, preferred = services.yeni_gelenler(member)

@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
+    'drf_spectacular',
     'kimlik',
     'katalog',
     'uyelik',
@@ -145,6 +146,15 @@ REST_FRAMEWORK = {
     'PAGE_SIZE': 20,
 }
 REST_FRAMEWORK['EXCEPTION_HANDLER'] = 'config.api.exception_handler'
+# API dokumani (oneri raporu 6.1): /api/docs/ sayfasi koddan otomatik uretilir.
+REST_FRAMEWORK['DEFAULT_SCHEMA_CLASS'] = 'drf_spectacular.openapi.AutoSchema'
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'Kütüphane Yönetim Sistemi API',
+    'DESCRIPTION': 'BM 201 Grup 2 dönem projesi',
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
+    'SCHEMA_PATH_PREFIX': '/api/',
+}
 # Giris denemesi siniri: dakikada 5 (oneri raporu 11).
 REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] = {'login': '5/min', 'password': '5/min'}
 
