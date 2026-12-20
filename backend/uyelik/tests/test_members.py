@@ -1,12 +1,18 @@
 """U-1 uye kaydi ve giris hesabi, U-2 arama/duzenleme, U-3 elle askiya alma/aktiflestirme."""
+from datetime import date
+from decimal import Decimal
+
 import pytest
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from rest_framework.test import APIClient
 
-from katalog.models import Category
+from ceza.models import Fine
+from katalog.models import Book, Category, Copy
 from kimlik.roles import KUTUPHANECI, UYE, roles_of
+from odunc.models import Loan
 from uyelik.models import Member
+from yonetim.models import AuditLog
 
 pytestmark = pytest.mark.django_db
 URL = "/api/uyelik/members/"
@@ -85,6 +91,23 @@ def test_debt_suspension_cannot_be_lifted_by_hand_but_manual_overrides_it(staff)
     assert r.status_code == 400 and "otomatik" in r.data["detail"]
     # Elle askiya alinirsa neden Elle olur: borc odense de kendiliginden acilmaz (10.4).
     assert staff.post(f"{URL}{member.id}/suspend/").data["suspension_reason"] == "ELLE"
+
+
+@pytest.mark.parametrize("borc, beklenen", [("20", ("AKTIF", "")), ("60", ("ASKIDA", "BORC"))])
+def test_manual_activation_applies_debt_rule_at_once(staff, borc, beklenen):
+    # Borcu limitte (50 TL) olan uye elle aktiflestirilince gece isini beklemeden Borc nedeniyle askiya gecer.
+    member = Member.objects.create(name="Ayşe", status="ASKIDA", suspension_reason="ELLE")
+    copy = Copy.objects.create(book=Book.objects.create(title="Kitap"), barcode="KB000001")
+    loan = Loan.objects.create(copy=copy, member=member, loan_date=date(2026, 11, 1), due_date=date(2026, 11, 15),
+                               return_date=date(2026, 11, 20), status=Loan.Status.IADE_EDILDI)
+    Fine.objects.create(loan=loan, type=Fine.Type.GECIKME, amount=Decimal(borc))
+    r = staff.post(f"{URL}{member.id}/activate/")
+    assert r.status_code == 200 and (r.data["status"], r.data["suspension_reason"]) == beklenen
+    member.refresh_from_db()
+    assert (member.status, member.suspension_reason) == beklenen
+    logs = AuditLog.objects.filter(entity="Member", entity_id=str(member.pk)).order_by("id")
+    expected_logs = [("UYE_AKTIFLESTI", staff.user)] + ([("UYE_ASKIYA_ALINDI", None)] if borc == "60" else [])
+    assert [(a.action, a.user) for a in logs] == expected_logs
 
 
 def test_create_account_for_seed_member(staff):

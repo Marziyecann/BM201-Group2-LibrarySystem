@@ -93,9 +93,12 @@ def askiya_al(member, yapan=None):
     return member
 
 
+@transaction.atomic
 def aktiflestir(member, yapan=None):
     """U-3: Yalnizca elle askiya alinmis uye elle aktiflesir. Borc nedeniyle askidaki uye,
-    borcu limitin altina inince otomatik aktiflesir (10.4, C-3 Taha)."""
+    borcu limitin altina inince otomatik aktiflesir (10.4, C-3 Taha).
+    Elle aski kalkinca borc kurali hemen uygulanir: borcu limitteyse uye "Borc" nedeniyle askida kalir,
+    borcu odeyince kendiliginden acilir. Boylece gece isine kadar "Aktif" gorunmez."""
     if member.status == Member.Status.AKTIF:
         raise UyelikHatasi("Üye zaten aktif.")
     if member.suspension_reason == Member.SuspensionReason.BORC:
@@ -104,6 +107,7 @@ def aktiflestir(member, yapan=None):
     member.save(update_fields=["status", "suspension_reason"])
     audit_yaz("UYE_AKTIFLESTI", "Member", member.pk, user=yapan, detail=f"{member.name}: Askıda (Elle) → Aktif")
     logger.info("Uye aktiflestirildi: %s", member.pk)
+    ceza.borc_durumunu_guncelle(member)
     return member
 
 
