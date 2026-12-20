@@ -1,5 +1,6 @@
 """GitHub Releases'tan egitilmis model dosyalarini indirir (oneri raporu 6.4, 8.3)."""
 import json
+import shutil
 import urllib.error
 import urllib.request
 import zipfile
@@ -9,6 +10,17 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 DEFAULT_REPO = "Marziyecann/BM201-Group2-LibrarySystem"
+
+
+def _safe_extract_zip(zip_path: Path, dest: Path) -> None:
+    """Zip arsivindeki tum girdilerin hedef klasor icinde kaldigini dogrular (Zip Slip korumasi)."""
+    dest_resolved = dest.resolve()
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        for info in zf.infolist():
+            member_path = (dest_resolved / info.filename).resolve()
+            if not member_path.is_relative_to(dest_resolved):
+                raise CommandError(f"Guvenli olmayan arsiv yolu reddedildi: {info.filename}")
+        zf.extractall(dest_resolved)
 
 
 class Command(BaseCommand):
@@ -47,10 +59,15 @@ class Command(BaseCommand):
             url = asset["browser_download_url"]
             target = dest / name
             self.stdout.write(f"Indiriliyor: {name}...")
-            urllib.request.urlretrieve(url, target)
+            dl_req = urllib.request.Request(url, headers={"User-Agent": "kutuphane-app"})
+            try:
+                with urllib.request.urlopen(dl_req, timeout=120) as resp, target.open("wb") as out:
+                    shutil.copyfileobj(resp, out)
+            except urllib.error.URLError as exc:
+                target.unlink(missing_ok=True)
+                raise CommandError(f"Dosya indirilemedi ({name}): {exc}") from exc
             if name.endswith(".zip"):
-                with zipfile.ZipFile(target, "r") as zf:
-                    zf.extractall(dest)
+                _safe_extract_zip(target, dest)
                 target.unlink(missing_ok=True)
             downloaded.append(name)
 

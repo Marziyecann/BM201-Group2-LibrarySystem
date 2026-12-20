@@ -71,12 +71,10 @@ def secenek_butonlari(user) -> list[dict]:
 
 
 def _katalog_kitaplari() -> list[tuple[int, str, str, str]]:
-    rows = []
-    qs = Book.objects.filter(is_active=True).prefetch_related("authors").only("id", "title", "turkish_title")
-    for b in qs:
-        authors_str = ", ".join(a.name for a in b.authors.all())
-        rows.append((b.id, b.title, b.turkish_title, authors_str))
-    return rows
+    return [
+        (bid, title, tr_title, "")
+        for bid, title, tr_title in Book.objects.filter(is_active=True).values_list("id", "title", "turkish_title")
+    ]
 
 
 def _kitap_ozetleri(matches: list[dict]) -> list[dict]:
@@ -111,209 +109,118 @@ def _display_title(book_dict: dict) -> str:
     return book_dict["title"]
 
 
-def mesaj_yanitla(message: str, user) -> dict:
-    """ML-5: Mesaji siniflandirir, kitap eslestirir, canli veri ve yonlendirme doner."""
-    text = (message or "").strip()
-    if not text:
-        raise AsistanHatasi("Mesaj boş olamaz.")
+def _yanit(
+    intent: str,
+    confidence: float,
+    reply: str,
+    *,
+    model_loaded: bool = True,
+    understood: bool = True,
+    redirect_url: str | None = None,
+    needs_clarification: bool = False,
+    book_suggestions: list[dict] | None = None,
+    options: list[dict] | None = None,
+) -> dict:
+    return {
+        "model_loaded": model_loaded,
+        "understood": understood,
+        "intent": intent,
+        "confidence": confidence,
+        "reply": reply,
+        "redirect_url": redirect_url,
+        "needs_clarification": needs_clarification,
+        "book_suggestions": book_suggestions if book_suggestions is not None else [],
+        "options": options if options is not None else [],
+    }
 
-    predictor = get_predictor()
-    if predictor is None:
-        return {
-            "model_loaded": False,
-            "understood": False,
-            "intent": "kapsam_disi",
-            "confidence": 0.0,
-            "reply": "Asistan modeli şu an yüklü değil. Aşağıdaki hızlı seçeneklerden devam edebilirsiniz.",
-            "redirect_url": None,
-            "needs_clarification": False,
-            "book_suggestions": [],
-            "options": secenek_butonlari(user),
-        }
 
-    pred = predictor.predict(text)
-    intent = pred["intent"]
-    confidence = pred["confidence"]
-    understood = pred["understood"]
+def _yanit_kitap_arama(text: str, user, confidence: float) -> dict:
+    match_res = ml_assistant.match_books(text, _katalog_kitaplari())
+    suggestions = _kitap_ozetleri(match_res["matches"])
+    q = match_res["query"] or text
+    redirect_url = f"/katalog?q={quote_plus(q)}"
+    if match_res["status"] == "ambiguous" and len(suggestions) >= 2:
+        return _yanit(
+            "kitap_arama", confidence, "Birden fazla benzer kitap bulundu. Bunu mu demek istediniz?",
+            redirect_url=redirect_url, needs_clarification=True, book_suggestions=suggestions,
+        )
+    if match_res["status"] == "exact" and suggestions:
+        b = suggestions[0]
+        return _yanit(
+            "kitap_arama", confidence,
+            f"{_display_title(b)} bulundu ({b['available_copies']} müsait nüsha). Katalogda görüntüleyebilirsiniz.",
+            redirect_url=redirect_url, book_suggestions=suggestions,
+        )
+    return _yanit("kitap_arama", confidence, f"'{q}' için katalog aramasına yönlendiriliyorsunuz.", redirect_url=redirect_url)
 
-    if not understood or intent == "kapsam_disi":
-        return {
-            "model_loaded": True,
-            "understood": False,
-            "intent": "kapsam_disi",
-            "confidence": confidence,
-            "reply": "Sorunuzu tam anlayamadım. Aşağıdaki konulardan birini seçebilirsiniz:",
-            "redirect_url": None,
-            "needs_clarification": False,
-            "book_suggestions": [],
-            "options": secenek_butonlari(user),
-        }
 
-    if intent == "kitap_arama":
-        match_res = ml_assistant.match_books(text, _katalog_kitaplari())
-        suggestions = _kitap_ozetleri(match_res["matches"])
-        q = match_res["query"] or text
-        redirect_url = f"/katalog?q={quote_plus(q)}"
-        if match_res["status"] == "ambiguous" and len(suggestions) >= 2:
-            return {
-                "model_loaded": True,
-                "understood": True,
-                "intent": intent,
-                "confidence": confidence,
-                "reply": "Birden fazla benzer kitap bulundu. Bunu mu demek istediniz?",
-                "redirect_url": redirect_url,
-                "needs_clarification": True,
-                "book_suggestions": suggestions,
-                "options": [],
-            }
-        if match_res["status"] == "exact" and suggestions:
-            b = suggestions[0]
-            return {
-                "model_loaded": True,
-                "understood": True,
-                "intent": intent,
-                "confidence": confidence,
-                "reply": f"{_display_title(b)} bulundu ({b['available_copies']} müsait nüsha). Katalogda görüntüleyebilirsiniz.",
-                "redirect_url": redirect_url,
-                "needs_clarification": False,
-                "book_suggestions": suggestions,
-                "options": [],
-            }
-        return {
-            "model_loaded": True,
-            "understood": True,
-            "intent": intent,
-            "confidence": confidence,
-            "reply": f"'{q}' için katalog aramasına yönlendiriliyorsunuz.",
-            "redirect_url": redirect_url,
-            "needs_clarification": False,
-            "book_suggestions": [],
-            "options": [],
-        }
-
-    if intent == "musaitlik":
-        match_res = ml_assistant.match_books(text, _katalog_kitaplari())
-        suggestions = _kitap_ozetleri(match_res["matches"])
-        if match_res["status"] == "ambiguous" and len(suggestions) >= 2:
-            return {
-                "model_loaded": True,
-                "understood": True,
-                "intent": intent,
-                "confidence": confidence,
-                "reply": "Hangi kitabın müsaitliğini sordunuz? Bunu mu demek istediniz?",
-                "redirect_url": None,
-                "needs_clarification": True,
-                "book_suggestions": suggestions,
-                "options": [],
-            }
-        if match_res["status"] == "exact" and suggestions:
-            b = suggestions[0]
-            if b["available_copies"] > 0:
-                reply = f"{_display_title(b)} şu an müsait ({b['available_copies']} / {b['total_copies']} nüsha)."
-            else:
-                reply = f"{_display_title(b)} için şu an müsait nüsha yok ({b['total_copies']} nüsha); rezervasyon yapabilirsiniz."
-            return {
-                "model_loaded": True,
-                "understood": True,
-                "intent": intent,
-                "confidence": confidence,
-                "reply": reply,
-                "redirect_url": b["url"],
-                "needs_clarification": False,
-                "book_suggestions": suggestions,
-                "options": [],
-            }
-        q = match_res["query"]
-        return {
-            "model_loaded": True,
-            "understood": True,
-            "intent": intent,
-            "confidence": confidence,
-            "reply": "Sorduğunuz kitabı katalogda tam eşleştiremedim; katalogdan arayıp müsaitliğine bakabilirsiniz.",
-            "redirect_url": f"/katalog?q={quote_plus(q)}" if q else "/katalog",
-            "needs_clarification": False,
-            "book_suggestions": [],
-            "options": [],
-        }
-
-    if intent == "oneri":
-        match_res = ml_assistant.match_books(text, _katalog_kitaplari())
-        suggestions = _kitap_ozetleri(match_res["matches"])
-        if match_res["status"] == "exact" and suggestions:
-            b = suggestions[0]
-            return {
-                "model_loaded": True,
-                "understood": True,
-                "intent": intent,
-                "confidence": confidence,
-                "reply": f"{_display_title(b)} kitabına benzer önerileri kitap detay sayfasında görebilirsiniz.",
-                "redirect_url": b["url"],
-                "needs_clarification": False,
-                "book_suggestions": suggestions,
-                "options": [],
-            }
-        return {
-            "model_loaded": True,
-            "understood": True,
-            "intent": intent,
-            "confidence": confidence,
-            "reply": "Size özel kitap önerilerinizi öneriler sayfasında görebilirsiniz.",
-            "redirect_url": "/oneriler",
-            "needs_clarification": False,
-            "book_suggestions": [],
-            "options": [],
-        }
-
-    if intent == "odunc_durumu":
-        staff = is_staff_user(user)
-        url = "/odunc" if staff else "/oduncler"
-        member = getattr(user, "member", None)
-        if member is not None:
-            today = timezone.localdate()
-            active_qs = Loan.objects.active().filter(member=member)
-            active_count = active_qs.count()
-            overdue_count = active_qs.filter(due_date__lt=today).count()
-            ek = f" ({overdue_count} tanesi gecikmiş)" if overdue_count else ""
-            reply = f"Şu an {active_count} aktif ödüncünüz bulunuyor{ek}. Ödünç kayıtlarınızdan iade tarihlerini görebilir ve süre uzatabilirsiniz."
+def _yanit_musaitlik(text: str, user, confidence: float) -> dict:
+    match_res = ml_assistant.match_books(text, _katalog_kitaplari())
+    suggestions = _kitap_ozetleri(match_res["matches"])
+    if match_res["status"] == "ambiguous" and len(suggestions) >= 2:
+        return _yanit(
+            "musaitlik", confidence, "Hangi kitabın müsaitliğini sordunuz? Bunu mu demek istediniz?",
+            needs_clarification=True, book_suggestions=suggestions,
+        )
+    if match_res["status"] == "exact" and suggestions:
+        b = suggestions[0]
+        if b["available_copies"] > 0:
+            reply = f"{_display_title(b)} şu an müsait ({b['available_copies']} / {b['total_copies']} nüsha)."
         else:
-            reply = "Ödünç kayıtlarınızı ve iade tarihlerini ödünç sayfasından inceleyebilirsiniz."
-        return {
-            "model_loaded": True,
-            "understood": True,
-            "intent": intent,
-            "confidence": confidence,
-            "reply": reply,
-            "redirect_url": url,
-            "needs_clarification": False,
-            "book_suggestions": [],
-            "options": [],
-        }
+            reply = f"{_display_title(b)} için şu an müsait nüsha yok ({b['total_copies']} nüsha); rezervasyon yapabilirsiniz."
+        return _yanit("musaitlik", confidence, reply, redirect_url=b["url"], book_suggestions=suggestions)
+    q = match_res["query"]
+    return _yanit(
+        "musaitlik", confidence,
+        "Sorduğunuz kitabı katalogda tam eşleştiremedim; katalogdan arayıp müsaitliğine bakabilirsiniz.",
+        redirect_url=f"/katalog?q={quote_plus(q)}" if q else "/katalog",
+    )
 
-    if intent == "ceza_sorgulama":
-        member = getattr(user, "member", None)
-        if member is not None:
-            unpaid = ceza_servis.odenmemis_ceza(member)
-            accrued = ceza_servis.biriken_gecikme(member)
-            total = unpaid + accrued
-            if total == 0:
-                reply = "Güncel gecikme cezanız veya borcunuz bulunmuyor (0 TL)."
-            else:
-                reply = f"Toplam borcunuz: {total} TL (ödenmemiş ceza: {unpaid} TL, biriken gecikme: {accrued} TL)."
+
+def _yanit_oneri(text: str, user, confidence: float) -> dict:
+    match_res = ml_assistant.match_books(text, _katalog_kitaplari())
+    suggestions = _kitap_ozetleri(match_res["matches"])
+    if match_res["status"] == "exact" and suggestions:
+        b = suggestions[0]
+        return _yanit(
+            "oneri", confidence,
+            f"{_display_title(b)} kitabına benzer önerileri kitap detay sayfasında görebilirsiniz.",
+            redirect_url=b["url"], book_suggestions=suggestions,
+        )
+    return _yanit("oneri", confidence, "Size özel kitap önerilerinizi öneriler sayfasında görebilirsiniz.", redirect_url="/oneriler")
+
+
+def _yanit_odunc(text: str, user, confidence: float) -> dict:
+    url = "/odunc" if is_staff_user(user) else "/oduncler"
+    member = getattr(user, "member", None)
+    if member is not None:
+        today = timezone.localdate()
+        active_qs = Loan.objects.active().filter(member=member)
+        active_count = active_qs.count()
+        overdue_count = active_qs.filter(due_date__lt=today).count()
+        ek = f" ({overdue_count} tanesi gecikmiş)" if overdue_count else ""
+        reply = f"Şu an {active_count} aktif ödüncünüz bulunuyor{ek}. Ödünç kayıtlarınızdan iade tarihlerini görebilir ve süre uzatabilirsiniz."
+    else:
+        reply = "Ödünç kayıtlarınızı ve iade tarihlerini ödünç sayfasından inceleyebilirsiniz."
+    return _yanit("odunc_durumu", confidence, reply, redirect_url=url)
+
+
+def _yanit_ceza(text: str, user, confidence: float) -> dict:
+    member = getattr(user, "member", None)
+    if member is not None:
+        unpaid = ceza_servis.odenmemis_ceza(member)
+        accrued = ceza_servis.biriken_gecikme(member)
+        total = unpaid + accrued
+        if total == 0:
+            reply = "Güncel gecikme cezanız veya borcunuz bulunmuyor (0 TL)."
         else:
-            reply = "Ceza ve borç bilgilerinizi cezalar sayfasından inceleyebilirsiniz."
-        return {
-            "model_loaded": True,
-            "understood": True,
-            "intent": intent,
-            "confidence": confidence,
-            "reply": reply,
-            "redirect_url": "/cezalar",
-            "needs_clarification": False,
-            "book_suggestions": [],
-            "options": [],
-        }
+            reply = f"Toplam borcunuz: {total} TL (ödenmemiş ceza: {unpaid} TL, biriken gecikme: {accrued} TL)."
+    else:
+        reply = "Ceza ve borç bilgilerinizi cezalar sayfasından inceleyebilirsiniz."
+    return _yanit("ceza_sorgulama", confidence, reply, redirect_url="/cezalar")
 
-    # kurallar
+
+def _yanit_kurallar(text: str, user, confidence: float) -> dict:
     rules = {r["key"]: f"{r['value']} {r['unit']}".strip() for r in yonetim_servis.tum_ayarlar()}
     reply = (
         f"Temel kütüphane kuralları: ödünç süresi {rules.get('loan_period_days', '14 gün')}, "
@@ -323,17 +230,44 @@ def mesaj_yanitla(message: str, user) -> dict:
         f"(tavan {rules.get('max_late_fee', '60 TL')}), borç limiti {rules.get('debt_limit', '50 TL')}, "
         f"en fazla {rules.get('max_active_reservations', '3 adet')} aktif rezervasyon."
     )
-    return {
-        "model_loaded": True,
-        "understood": True,
-        "intent": "kurallar",
-        "confidence": confidence,
-        "reply": reply,
-        "redirect_url": "/kurallar",
-        "needs_clarification": False,
-        "book_suggestions": [],
-        "options": [],
-    }
+    return _yanit("kurallar", confidence, reply, redirect_url="/kurallar")
+
+
+_INTENT_HANDLERS = {
+    "kitap_arama": _yanit_kitap_arama,
+    "musaitlik": _yanit_musaitlik,
+    "oneri": _yanit_oneri,
+    "odunc_durumu": _yanit_odunc,
+    "ceza_sorgulama": _yanit_ceza,
+    "kurallar": _yanit_kurallar,
+}
+
+
+def mesaj_yanitla(message: str, user) -> dict:
+    """ML-5: Mesaji siniflandirir, kitap eslestirir, canli veri ve yonlendirme doner."""
+    text = (message or "").strip()
+    if not text:
+        raise AsistanHatasi("Mesaj boş olamaz.")
+
+    predictor = get_predictor()
+    if predictor is None:
+        return _yanit(
+            "kapsam_disi", 0.0,
+            "Asistan modeli şu an yüklü değil. Aşağıdaki hızlı seçeneklerden devam edebilirsiniz.",
+            model_loaded=False, understood=False, options=secenek_butonlari(user),
+        )
+
+    pred = predictor.predict(text)
+    intent = pred["intent"]
+    confidence = pred["confidence"]
+    handler = _INTENT_HANDLERS.get(intent)
+    if not pred["understood"] or handler is None:
+        return _yanit(
+            "kapsam_disi", confidence,
+            "Sorunuzu tam anlayamadım. Aşağıdaki konulardan birini seçebilirsiniz:",
+            understood=False, options=secenek_butonlari(user),
+        )
+    return handler(text, user, confidence)
 
 
 def kutuphane_kurallari() -> list[dict]:

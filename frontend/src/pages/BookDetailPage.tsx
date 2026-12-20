@@ -53,6 +53,7 @@ export function BookDetailPage() {
     onSuccess: (res) => {
       setNotice(`Rezervasyon oluşturuldu (sıra: ${res.queue_position ?? 1}).`);
       qc.invalidateQueries({ queryKey: ["katalog-book", bookId] });
+      qc.invalidateQueries({ queryKey: ["katalog-book-copies", bookId] });
     },
   });
 

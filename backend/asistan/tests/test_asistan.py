@@ -220,3 +220,19 @@ def test_model_durumu_and_retrain_admin_only(api_client, assistant_model_dir, tm
         assert r_status.data["assistant"]["model_loaded"] is True
         assert r_status.data["assistant"]["active_model"] == "tfidf"
         assert len(r_status.data["recommender"]["history"]) == 2
+
+
+def test_download_models_rejects_zip_slip(tmp_path):
+    import zipfile
+    from django.core.management.base import CommandError
+    from asistan.management.commands.download_models import _safe_extract_zip
+
+    dest = tmp_path / "artifacts"
+    dest.mkdir()
+    bad_zip = tmp_path / "evil.zip"
+    with zipfile.ZipFile(bad_zip, "w") as zf:
+        zf.writestr("../evil.txt", "boom")
+
+    with pytest.raises(CommandError):
+        _safe_extract_zip(bad_zip, dest)
+    assert not (tmp_path / "evil.txt").exists()
