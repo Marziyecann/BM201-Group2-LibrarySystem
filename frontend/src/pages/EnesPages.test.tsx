@@ -341,4 +341,34 @@ describe("Enes modulleri arayuz testleri (KT-1..KT-6, ML-5, ML-6)", () => {
     expect(await screen.findByText(/Frank Herbert ×/)).toBeTruthy();
     expect(screen.getByRole("option", { name: "İthaki" })).toBeTruthy();
   });
+
+  it("BookDetailPage kitap 404 dondugunde nushalar ve benzer kitap kartlarini gizler", async () => {
+    const fetchMock = vi.fn(async (url: URL) => {
+      if (url.pathname.endsWith("/kimlik/me/")) {
+        return jsonResp({ id: 2, username: "uye", roles: ["Üye"], member: { id: 5, name: "Ayşe", status: "AKTIF" } });
+      }
+      if (url.pathname.endsWith("/katalog/books/11/")) {
+        return jsonResp({ detail: "Kitap bulunamadı." }, 404);
+      }
+      return jsonResp({ results: [] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/kitap/11"]}>
+          <Routes>
+            <Route path="/kitap/:id" element={<BookDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText("Kitap bulunamadı.")).toBeTruthy();
+    expect(screen.queryByText("Nüshalar")).toBeNull();
+    expect(screen.queryByText("Bu kitabı alanlar şunları da aldı")).toBeNull();
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/katalog/copies/"))).toBe(false);
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/oneri/benzer/"))).toBe(false);
+  });
 });

@@ -75,14 +75,14 @@ En güçlü sınıflar `ceza_sorgulama` (`0.9032`) ve `oneri` (`0.8571`), en zor
 
 - **Kitap eşleştirme (`rapidfuzz`):** Mesajdan niyet kalıpları ve bağlaçlar temizlendikten sonra katalogdaki aktif kitapların `title` ve `turkish_title` alanlarıyla eşleştirme yapılır (kullanılmayan yazar `prefetch_related` sorgusu kaldırılıp `values_list` ile hafifletildi). Skor eşiği `85`; 4 karakterden kısa başlıklarda yalnızca tam eşleşme kabul edilir; ilk iki aday arasındaki fark `≤ 5` ise en fazla 3 öneriyle *"Bunu mu demek istediniz?"* sorusu döndürülür.
 - **Canlı veri ve yönlendirme (`backend/asistan/services.py`):** Yanıt şablonu `_yanit(...)` ve `_INTENT_HANDLERS` ile sadeleştirildi. Niyete göre `/katalog?q=`, `/kitap/<id>`, `/oneriler`, `/odunc` (personel) veya `/oduncler` (üye), `/cezalar` (canlı ödenmemiş ceza + biriken gecikme) ve `/kurallar` (canlı `Setting` değerleri) döndürülür. Güven eşiğinin altında kalan veya `kapsam_disi` sorular ile model dosyaları yüklü olmayan ortamda `/bildirimler` dahil 7 hızlı seçenek butonu gösterilir.
-- **Model dağıtımı:** Model ağırlıkları Git deposuna konmaz; GitHub Releases **`v1.1`** sürümünde (`assistant_berturk.zip` ~392 MB, `assistant_tfidf.joblib` ~393 KB, `assistant_meta.json`) yayınlandı. `python manage.py download_models` komutu son sürümü zaman aşımlı (`timeout=120`) `urlopen` ile indirir ve Zip Slip yol doğrulaması (`_safe_extract_zip`) yaparak `ml/artifacts/` altına açar; özel depolarda `GITHUB_TOKEN` ortam değişkeni veya `--token` ile (açık depolarda tokensız) çalışır.
+- **Model dağıtımı:** Model ağırlıkları Git deposuna konmaz; GitHub Releases **`v1.1`** sürümünde (`assistant_berturk.zip` ~392 MB, `assistant_tfidf.joblib` ~393 KB, `assistant_meta.json`) yayınlandı. `python manage.py download_models` komutu son sürümü zaman aşımlı (`timeout=120`) `urlopen` ile indirir, sistem CA deposu boşsa (ör. macOS Python 3.12) `_ssl_context()` ile standart CA paketini yükler ve Zip Slip yol doğrulaması (`_safe_extract_zip`) yaparak `ml/artifacts/` altına açar; özel depolarda `GITHUB_TOKEN` ortam değişkeni veya `--token` ile (açık depolarda tokensız) çalışır.
 
 ## 5. Model durumu paneli (ML-6) ve arayüz
 
 - **Admin Model Durumu Paneli (`/modeller`):** Yalnızca Admin erişebilir (üye ve kütüphaneci `403`). Aktif `ALS` ve `Item-kNN` sürümlerini, öneri/benzerlik kayıt sayılarını, `ModelRun` eğitim geçmişini, asistan `berturk_onnx` model bilgisini (aktif model, eşik) ve her iki görev için karşılaştırma tabloları ile Recharts çubuk grafiklerini gösterir. **“Öneri Modellerini Yeniden Eğit”** düğmesi `oneri_servis.yeniden_egit()` çağrısını tetikler, doğrulama karşılaştırma kararını (`metrics.decision`) panelde ve `MODEL_YENIDEN_EGITILDI` audit log'unda saklar.
 - **React ekranları:**
   - `/katalog` (`CatalogPage.tsx`, alt bileşenler: `BookFormCard.tsx`, `NamedEntityTab.tsx`, `CategoriesTab.tsx`): Türkçe arama, gelişmiş filtreler, kapak önizleme/yükleme, yazar/yayınevi/kategori sekmeleri. İlk 20 seçici dışında kalan yazarlar için kaldırılabilir chip'ler ve yayınevi yedek `<option>` desteği eklendi; hata mesajları sekmeye göre yalıtıldı; `FormData` ile kapak yüklerken boşaltılan `year`/`publisher` alanları `PATCH` ile doğru gönderiliyor.
-  - `/kitap/:id` (`BookDetailPage.tsx`): bibliyografik bilgi, nüsha tablosu, üye için hızlı rezervasyon (sonrasında nüsha listesi de yenilenir) ve ML-2 *"Bu kitabı alanlar şunları da aldı"* listesi.
+  - `/kitap/:id` (`BookDetailPage.tsx`): bibliyografik bilgi, nüsha tablosu, üye için hızlı rezervasyon (sonrasında nüsha listesi de yenilenir) ve ML-2 *"Bu kitabı alanlar şunları da aldı"* listesi. Kitap `404` döndüğünde nüsha/benzer kitap sorguları tetiklenmez ve alt kartlar gizlenir.
   - `/asistan` (`AssistantPage.tsx`) ve sağ alttaki yüzen `AssistantWidget`: niyet rozeti, güven yüzdesi, kitap öneri chip'leri, hızlı seçenek butonları, otomatik kaydırma ve yönlendirme.
   - `/kurallar` (`RulesPage.tsx`): `Setting` tablosundaki 10 güncel iş kuralının kart görünümü.
 
@@ -92,13 +92,15 @@ En güçlü sınıflar `ceza_sorgulama` (`0.9032`) ve `oneri` (`0.8571`), en zor
 |---|---|---:|
 | Katalog API (KT-1–KT-6, rezervasyon iptali, hizmet dışı detay) | `backend/katalog/tests/test_api.py` | 21 |
 | Seed komutu | `backend/katalog/tests/test_seed.py` | 1 |
-| Asistan API, kurallar, model durumu ve Zip Slip koruması | `backend/asistan/tests/test_asistan.py` | 6 |
+| Asistan API, kurallar, model durumu ve `download_models` (Zip Slip, token, TLS) | `backend/asistan/tests/test_asistan.py` | 10 |
 | Asistan ML (veri üretimi, ayrım, eşik, rapidfuzz, predictor) | `ml/tests/test_assistant.py` | 5 |
-| React ekranları (Vitest) | `frontend/src/pages/EnesPages.test.tsx` | 6 |
+| React ekranları (Vitest) | `frontend/src/pages/EnesPages.test.tsx` | 7 |
 
-Benim modüllerime ait **28 backend**, **5 ML** ve **6 arayüz** testi (toplam 39) geçiyor. Projenin tamamında **259 backend**, **23 ML** ve **34 arayüz** testi hatasız geçiyor (20.12.2026).
+Benim modüllerime ait **32 backend**, **5 ML** ve **7 arayüz** testi (toplam 44) geçiyor. Projenin tamamında **263 backend**, **23 ML** ve **35 arayüz** testi hatasız geçiyor (20.12.2026).
 
-Ek olarak canlı tarayıcı doğrulamasında (`http://127.0.0.1:5173`, `admin` hesabıyla) `/katalog` (büyük harf Türkçe arama, filtreler, sekmeler, hizmet dışı kitabı düzenlemede `200 OK`), `/kitap/11`, `/asistan`, yüzen widget, `/kurallar` ve `/modeller` (panelden yeniden eğitim dahil) uçtan uca denendi.
+Ek olarak `1280x800` çözünürlükte yapılan çok rollü canlı tarayıcı doğrulamasında (`http://127.0.0.1:5173`):
+- **Admin:** `/modeller` (iki karşılaştırma tablosu da yatay taşmasız, 4 yazarlı `v1.1` metrikleri, panelden yeniden eğitim), `/katalog` (büyük harf Türkçe arama, filtreler, gerçek PNG kapak yükleme ve kaldırma, yazar/yayınevi/kategori ekle-düzenle-sil, kitabı olan yazarda `400` silme koruması ve sekme arası hata yalıtımı, hizmet dışı kitabı düzenlemede `200 OK`), `/kitap/11`, `/asistan` ve yüzen widget doğrulandı.
+- **Üye (`uye1@kutuphane.test`):** personel sekmeleri ve düğmelerinin gizlenmesi, hizmet dışı kitabın `/katalog`'da görünmemesi ve `/kitap/11` adresinde `404` dönmesi, `/modeller` erişim engeli ve `/asistan`'da canlı kişiselleştirilmiş ödünç/ceza yanıtları (`%98` / `%97`) doğrulandı.
 
 ## 7. Plandan sapmalar, olumsuzluklar ve eksikler
 
@@ -107,4 +109,3 @@ Ek olarak canlı tarayıcı doğrulamasında (`http://127.0.0.1:5173`, `admin` h
 3. **Türkçe arama Python tarafında çalışıyor:** SQLite'ın ASCII dışı harflerde büyük/küçük harf duyarsızlığı desteklememesi nedeniyle arama `values_list` ile bellek içinde süzülüyor. 2.000 kitapta sorun çıkarmıyor; çok büyük kataloglarda PostgreSQL/FTS veya veritabanında ayrı normalize edilmiş arama sütunu daha uygun olur.
 4. **Asistan modeli panelden yeniden eğitilmiyor:** Öneri raporunda (7.5) planlandığı gibi BERTurk eğitimi PyTorch/GPU gerektirdiğinden `/modeller` panelinden değil eğitim betiği ve GitHub Releases (`v1.1`) üzerinden güncelleniyor.
 5. **Kapak görselleri yerel diskte tutuluyor:** `media/covers/` klasörü dağıtım ortamında kalıcı depolama gerektirir.
-6. **Model durumu tablosunda küçük taşma:** `/modeller` sayfasındaki öneri modelleri karşılaştırma tablosunda `1280px` genişlikte `Kapsama` sütunu yatay kaydırma çubuğu çıkarıyor.

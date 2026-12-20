@@ -2,6 +2,7 @@
 import json
 import os
 import shutil
+import ssl
 import urllib.error
 import urllib.request
 import zipfile
@@ -11,6 +12,17 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 DEFAULT_REPO = "Marziyecann/BM201-Group2-LibrarySystem"
+
+
+def _ssl_context() -> ssl.SSLContext:
+    """Sistem CA deposu bossa (macOS python.org vb.) standart CA paketini yukler; TLS dogrulamasi acik kalir."""
+    ctx = ssl.create_default_context()
+    if not ctx.cert_store_stats().get("x509_ca", 0):
+        for candidate in ("/etc/ssl/cert.pem", "/etc/ssl/certs/ca-certificates.crt"):
+            if Path(candidate).is_file():
+                ctx.load_verify_locations(cafile=candidate)
+                break
+    return ctx
 
 
 class _NoAuthRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -50,7 +62,10 @@ class Command(BaseCommand):
         token = (options["token"] or "").strip()
         dest = Path(options["dest"]) if options["dest"] else (settings.BASE_DIR.parent / "ml" / "artifacts")
         dest.mkdir(parents=True, exist_ok=True)
-        opener = urllib.request.build_opener(_NoAuthRedirectHandler)
+        opener = urllib.request.build_opener(
+            _NoAuthRedirectHandler,
+            urllib.request.HTTPSHandler(context=_ssl_context()),
+        )
 
         api_url = (
             f"https://api.github.com/repos/{repo}/releases/latest"
