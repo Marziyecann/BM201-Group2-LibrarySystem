@@ -130,3 +130,16 @@ def test_export_invalid_type_or_format_returns_400(api_client):
     admin = api_client("Admin")
     assert admin.get("/api/rapor/export/bilinmeyen/csv/").status_code == 400
     assert admin.get("/api/rapor/export/dashboard/xlsx/").status_code == 400
+
+
+def test_rp3_accrued_total_counts_all_overdue_loans_not_only_listed(sample_data):
+    # Ozet toplami listedeki satir sinirindan bagimsiz olmali
+    from rapor import services
+
+    today = timezone.localdate()
+    extra = Copy.objects.create(book=sample_data["b2"], barcode="KB000004", status=Copy.Status.ODUNCTE)
+    member = Member.objects.create(name="Zeynep", email="zeynep@test.com")
+    Loan.objects.create(copy=extra, member=member, loan_date=today - timedelta(days=17), due_date=today - timedelta(days=3))
+    d = services.geciken_ve_ceza_raporu(max_rows=1)
+    assert d["summary"]["overdue_count"] == 2 and len(d["overdue_loans"]) == 1
+    assert Decimal(d["summary"]["accrued_late_fee_total"]) == Decimal("18")  # 6x2 + 3x2

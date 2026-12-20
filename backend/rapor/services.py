@@ -187,10 +187,14 @@ def geciken_ve_ceza_raporu(params=None, today=None, max_rows=200):
         .order_by("due_date", "id")
     )
     overdue_loans = []
-    accrued_total = Decimal("0")
+    oranlar = (ceza_servis.gunluk_gecikme_cezasi(), ceza_servis.gecikme_cezasi_tavani())
+    # Ozet toplami tum geciken oduncleri kapsar; listede yalnizca ilk max_rows satir gosterilir.
+    accrued_total = sum(
+        (ceza_servis.gecikme_tutari(loan, today, oranlar) for loan in Loan.objects.overdue(today).only("due_date", "return_date")),
+        Decimal("0"),
+    )
     for loan in overdue_qs[:max_rows]:
-        fee = ceza_servis.gecikme_tutari(loan, today)
-        accrued_total += fee
+        fee = ceza_servis.gecikme_tutari(loan, today, oranlar)
         overdue_loans.append(
             {
                 "loan_id": loan.id,
