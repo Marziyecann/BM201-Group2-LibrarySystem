@@ -62,6 +62,9 @@ def test_settings_validation_rejects_invalid_values(api_client):
     assert admin.patch(SETTINGS_URL, {"loan_period_days": "0"}, format="json").status_code == 400
     assert admin.patch(SETTINGS_URL, {"loan_period_days": "abc"}, format="json").status_code == 400
     assert admin.patch(SETTINGS_URL, {"daily_late_fee": "-1"}, format="json").status_code == 400
+    # Kayip/hasar bedeli 0 olamaz; ceza servisi 0 TL ceza yazamaz
+    assert admin.patch(SETTINGS_URL, {"lost_or_damaged_fee": "0"}, format="json").status_code == 400
+    assert admin.patch(SETTINGS_URL, {"lost_or_damaged_fee": "1"}, format="json").status_code == 200
     # Tavan gunluk cezadan kucuk olamaz
     r = admin.patch(SETTINGS_URL, {"daily_late_fee": "10", "max_late_fee": "5"}, format="json")
     assert r.status_code == 400 and "tavan" in r.data["detail"].lower()
