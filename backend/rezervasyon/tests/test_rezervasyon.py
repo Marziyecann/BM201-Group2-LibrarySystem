@@ -312,3 +312,34 @@ def test_expired_reservation_notifies_next_member(django_capture_on_commit_callb
 
     assert Notification.objects.filter(user=first.user, type=Notification.Type.NUSHA_AYRILDI).count() == 1
     assert Notification.objects.filter(user=second.user, type=Notification.Type.NUSHA_AYRILDI).count() == 1
+
+
+def test_new_copy_goes_to_waiting_member():
+    # N-1 + 10.5: kitabi bekleyen varken eklenen nusha sirayi atlayip Musait olmamali
+    from katalog import services as katalog_servis
+
+    _, member = member_client()
+    book = borrowed_book()
+    res = services.rezervasyon_yap(member, book)
+    copy = katalog_servis.nusha_ekle(book)
+    copy.refresh_from_db()
+    res.refresh_from_db()
+    assert copy.status == Copy.Status.AYRILDI
+    assert res.status == Reservation.Status.HAZIR and res.copy_id == copy.id
+
+
+def test_lost_reserved_copy_passes_to_other_available_copy():
+    # Ayrilan nusha kaybolursa, kitabin baska Musait nushasi varsa rezervasyon ona gecer
+    from katalog import services as katalog_servis
+
+    _, member = member_client()
+    book = borrowed_book(copies=2)
+    res = services.rezervasyon_yap(member, book)
+    first, second = book.copies.order_by("id")
+    services.siradakine_ayir(first)  # first -> Ayrildi (uyeye)
+    Copy.objects.filter(pk=second.pk).update(status=Copy.Status.MUSAIT)  # ikinci iade, bekleyen yok
+    katalog_servis.kayip_bildir(first)
+    res.refresh_from_db()
+    second.refresh_from_db()
+    assert res.status == Reservation.Status.HAZIR and res.copy_id == second.id
+    assert second.status == Copy.Status.AYRILDI

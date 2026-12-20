@@ -67,6 +67,7 @@ def sonraki_barkod():
     return f"{BARCODE_PREFIX}{int(last[len(BARCODE_PREFIX):]) + 1 if last else 1:06d}"
 
 
+@transaction.atomic
 def nusha_ekle(book, barcode="", acquired_date=None, user=None):
     """N-1: Kitaba barkodlu nusha ekler; barkod verilmezse siradaki uretilir."""
     if not book.is_active:
@@ -77,6 +78,9 @@ def nusha_ekle(book, barcode="", acquired_date=None, user=None):
         acquired_date=acquired_date or timezone.localdate(),
     )
     audit_yaz("NUSHA_EKLENDI", "Copy", copy.pk, user=user, detail=f"{copy.barcode} ({book.title})")
+    # Kitabi bekleyen varsa yeni nusha sirayi atlamaz, siradaki uyeye ayrilir.
+    _musait_nushayi_siradakine_ver(book.pk)
+    copy.refresh_from_db(fields=["status"])
     return copy
 
 
@@ -98,6 +102,16 @@ def _ayrilmis_rezervasyonu_siraya_al(copy):
         copy=None,
         pickup_deadline=None,
     )
+    _musait_nushayi_siradakine_ver(copy.book_id)
+
+
+def _musait_nushayi_siradakine_ver(book_id):
+    """Kitabi bekleyen varken Musait nusha kalmasin (10.5): varsa ilk Musait nusha siradakine ayrilir."""
+    from rezervasyon import services as rezervasyon_servis
+
+    musait = Copy.objects.filter(book_id=book_id, status=Copy.Status.MUSAIT).order_by("id").first()
+    if musait is not None:
+        rezervasyon_servis.siradakine_ayir(musait)
 
 
 @transaction.atomic
