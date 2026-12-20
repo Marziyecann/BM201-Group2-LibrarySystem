@@ -1,6 +1,6 @@
 # Final Raporu Bölümü – Muhammed Taha Eren (23118080020)
 
-Sorumluluklarım ceza (C-1–C-4), bildirim (B-1, B-2), öneri sistemi (ML-1–ML-4), öneri modelinin eğitimi ve zamanlanmış komutlardı. On özelliğin hepsi tamamlandı.
+Sorumluluklarım ceza (C-1–C-4), bildirim (B-1, B-2), öneri sistemi (ML-1–ML-4), öneri modelinin eğitimi ve zamanlanmış komutlardı. On özelliğin hepsi tamamlandı. Asistanın doğrulama ve test verisi için de 140 cümle yazdım (`ml/assistant/sentences_taha.csv`).
 
 Milestone raporunda (29 Kasım) eksik kalanlar arayüz, bildirim, haftalık eğitim, ayarlar/audit log bağlantısı ve iki ek model deneyiydi. Bu bölüm ağırlıklı olarak o tarihten sonrasını anlatıyor.
 
@@ -12,7 +12,7 @@ Milestone raporunda (29 Kasım) eksik kalanlar arayüz, bildirim, haftalık eği
 | C-2 Tahsilat | P1 | Tamam | Ekranı yapıldı, audit log'a yazılıyor |
 | C-3 Borç limitinde askı | P1 | Tamam | Üyeye bildirim gidiyor, askı audit log'a yazılıyor |
 | C-4 Gerekçeli iptal | P3 | Tamam | Ekranı yapıldı, audit log'a yazılıyor |
-| B-1 Uygulama içi bildirim | P2 | Tamam | Yeni yapıldı. "Rezervasyonunuz hazır" bildirimi rezervasyon tarafındaki çağrıyı bekliyor (Bölüm 5) |
+| B-1 Uygulama içi bildirim | P2 | Tamam | Yeni yapıldı. Ödünç, rezervasyon ve askı olaylarına bağlı |
 | B-2 E-posta | P3 | Tamam | Yeni yapıldı |
 | ML-1 "Sana önerilenler" | P1 | Tamam | Ekranı yapıldı, ödünç alınan kitap listeden hemen çıkıyor |
 | ML-2 Benzer kitaplar | P1 | Tamam | Gece, kayıtlı modelden hesaplanıyor |
@@ -98,7 +98,7 @@ Komutları Windows Görev Zamanlayıcı'ya `scripts/zamanlayici_kur.ps1` ekliyor
 | Öneri modeli, deneyler ve asistan (ML, Enes ile ortak klasör) | 23 |
 | Ceza, öneri ve bildirim ekranları (Vitest) | 10 |
 
-Ceza, bildirim ve öneri uygulamalarının toplam satır kapsamı %99, servis dosyaları %99–100 (test dosyaları toplama dahil; hedef servislerde %70'ti). Projenin tamamında 247 backend ve 33 arayüz testi geçiyor.
+Ceza, bildirim ve öneri uygulamalarının toplam satır kapsamı %99, servis dosyaları %99–100 (test dosyaları toplama dahil; hedef servislerde %70'ti). Projenin tamamında 259 backend ve 34 arayüz testi geçiyor.
 
 ## 5. Plandan sapmalar ve eksikler
 
@@ -106,5 +106,4 @@ Ceza, bildirim ve öneri uygulamalarının toplam satır kapsamı %99, servis do
 - **Ana model hâlâ ALS:** Item-kNN daha iyi sonuç verdiği halde "Sana önerilenler" listesi ALS ile üretiliyor. Ölçtüğümüz sonuca göre item-kNN'e geçmek daha doğru olur.
 - **Tür tercihi ilk girişte sorulmuyor:** Plan 7.3'te ilk giriş adımıydı. Şu an Öneriler sayfasında, yeterli tür seçilmemişse açık gelen bir kart olarak duruyor.
 - **Yeni gelenler ana sayfada değil:** Öneriler sayfasında gösteriliyor.
-- **"Rezervasyonunuz hazır" bildirimi:** Bildirim tarafı hazır ve test edildi, ancak rezervasyon servisi "nüsha ayrıldı" olayını henüz yayınlamıyor.
 - **Veri sınırları:** Ödünç tarihleri yapay, sonuçlar 2.000 kitap ve 3.000 üyelik alt kümeye ait. Deneyler tek bir veri ayırmasıyla yapıldı, küçük farklar rastlantı olabilir.
