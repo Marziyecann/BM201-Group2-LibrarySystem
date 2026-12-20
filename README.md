@@ -57,6 +57,10 @@ python manage.py demo_hesaplari --password "<en az 8 karakterlik bir parola>"
 
 Personelin arayüzden açtığı hesaplar geçici parolayla açılır ve ilk girişte parola değiştirmek zorundadır (K-4). Demo hesapları bu zorunluluğa takılmaz.
 
+### API dokümanı
+
+`python manage.py runserver` açıkken http://127.0.0.1:8000/api/docs/ adresinde bütün uçlar listelenir (drf-spectacular, koddan otomatik üretilir; sayfa internet bağlantısı ister). OpenAPI dosyası: `/api/schema/`.
+
 ## Arayüz (Node.js LTS)
 
 ```bash
