@@ -54,17 +54,17 @@ Ayrılmış bir nüsha kaybolur ya da hasar görürse, o nüshayı bekleyen "Haz
 - **RP-3 Geciken ödünçler ve cezalar:** kaç gün geciktiği ve biriken ceza ile birlikte.
 - **RP-4 / RP-5 Dışa aktarma:** her rapor CSV ve PDF olarak indirilebiliyor. CSV Excel'de Türkçe karakterleri doğru göstermesi için UTF-8 BOM ile yazılıyor. PDF, Türkçe karakterleri destekleyen bir yazı tipiyle üretiliyor. İki biçim de aynı `TabloExporter` arayüzünü kullanıyor (Strategy deseni), yeni bir biçim eklemek tek sınıf yazmak demek.
 
-Raporlara yalnızca personel erişebiliyor; üye 403 alıyor. Geçersiz tarih ya da sayı parametresi 400 döndürüyor.
+Raporlara yalnızca yönetici erişebiliyor; üye ve kütüphaneci 403 alıyor. Geçersiz tarih ya da sayı parametresi 400 döndürüyor.
 
 ## 5. Yönetim (Y-1–Y-3)
 
 - **Y-1 Ayarlar:** `Setting` tablosu, Tablo 9'daki 10 kuralı tutuyor: ödünç süresi, azami ödünç, uzatma sayısı ve süresi, günlük gecikme ücreti, azami gecikme cezası, borç limiti, kayıp/hasar bedeli, azami rezervasyon ve alma süresi. Tabloda kayıt yoksa Tablo 9 varsayılanı kullanılıyor. Değerler kaydedilmeden önce tür ve aralık bakımından doğrulanıyor; her değişiklik eski ve yeni değeriyle audit log'a yazılıyor. Ayarları yalnızca yönetici değiştirebiliyor. Milestone'da belirttiğim gibi Güray'ın ödünç ve Taha'nın ceza sabitleri bu tabloyu bekliyordu. Artık hepsi `ayar_int` / `ayar_decimal` ile buradan okunuyor.
-- **Y-2 Audit log:** `audit_yaz(action, entity, id, user, detail)` fonksiyonu diğer modüllerin de kullandığı ortak giriş noktası. Ödünç, iade, ceza tahsilatı, üye askıya alma, nüsha işlemleri ve ayar değişiklikleri kaydediliyor. Kayıtlar API'den ve admin panelinden yalnızca okunabiliyor, değiştirilemiyor.
+- **Y-2 Audit log:** `audit_yaz(action, entity, id, user, detail)` fonksiyonu diğer modüllerin de kullandığı ortak giriş noktası. Ödünç, iade, süre uzatma, ceza tahsilatı ve iptali, üye kaydı ve askıya alma, nüsha işlemleri ve ayar değişiklikleri kaydediliyor. Kayıtları yalnızca yönetici görebiliyor; API'den ve admin panelinden yalnızca okunabiliyor, değiştirilemiyor.
 - **Y-3 Filtreleme ve dışa aktarma:** işlem türü, kayıt türü, kullanıcı, tarih aralığı ve metin araması ile filtreleme; filtrelenmiş liste CSV ya da PDF olarak indirilebiliyor (en fazla 5.000 satır).
 
 ## 6. Arayüz
 
-React tarafında beş ekran yazdım: Nüshalar, Rezervasyonlarım, Raporlar, Ayarlar ve Audit Log. Menüde yalnızca rolüne uygun ekranlar görünüyor; Raporlar ve Audit Log personele, Ayarlar yöneticiye açık. Hata mesajları backend'den geldiği gibi Türkçe gösteriliyor.
+React tarafında beş ekran yazdım: Nüshalar, Rezervasyonlarım, Raporlar, Ayarlar ve Audit Log. Menüde yalnızca rolüne uygun ekranlar görünüyor; Nüshalar kütüphaneci ve yöneticiye, Raporlar, Ayarlar ve Audit Log yalnızca yöneticiye açık. Hata mesajları backend'den geldiği gibi Türkçe gösteriliyor.
 
 ## 7. Testler
 
