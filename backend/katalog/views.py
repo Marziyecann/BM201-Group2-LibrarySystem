@@ -36,36 +36,31 @@ class ProtectedDestroyMixin:
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class AuthorViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
+class _NamedCatalogViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
+    """Yazar ve yayinevi icin ortak Turkce aramali CRUD gorunumu."""
+
+    permission_classes = [IsStaffOrReadOnly]
+
+    def get_queryset(self):
+        qs = self.model.objects.annotate(book_count=Count("books", distinct=True)).order_by("name", "id")
+        if search := (self.request.query_params.get("search") or "").strip():
+            ids = _turkce_eslesen_idler(
+                ((row.id, (row.name,)) for row in qs.only("id", "name")),
+                search,
+            )
+            if ids is not None:
+                qs = qs.filter(id__in=ids)
+        return qs
+
+
+class AuthorViewSet(_NamedCatalogViewSet):
+    model = Author
     serializer_class = AuthorSerializer
-    permission_classes = [IsStaffOrReadOnly]
-
-    def get_queryset(self):
-        qs = Author.objects.annotate(book_count=Count("books", distinct=True)).order_by("name", "id")
-        if search := (self.request.query_params.get("search") or "").strip():
-            ids = _turkce_eslesen_idler(
-                ((a.id, (a.name,)) for a in qs.only("id", "name")),
-                search,
-            )
-            if ids is not None:
-                qs = qs.filter(id__in=ids)
-        return qs
 
 
-class PublisherViewSet(ProtectedDestroyMixin, viewsets.ModelViewSet):
+class PublisherViewSet(_NamedCatalogViewSet):
+    model = Publisher
     serializer_class = PublisherSerializer
-    permission_classes = [IsStaffOrReadOnly]
-
-    def get_queryset(self):
-        qs = Publisher.objects.annotate(book_count=Count("books", distinct=True)).order_by("name", "id")
-        if search := (self.request.query_params.get("search") or "").strip():
-            ids = _turkce_eslesen_idler(
-                ((p.id, (p.name,)) for p in qs.only("id", "name")),
-                search,
-            )
-            if ids is not None:
-                qs = qs.filter(id__in=ids)
-        return qs
 
 
 class CategoryViewSet(viewsets.ModelViewSet):
@@ -100,9 +95,10 @@ class BookViewSet(viewsets.ModelViewSet):
             available_copies=Count("copies", filter=Q(copies__status=Copy.Status.MUSAIT), distinct=True)
         ).order_by("title", "id")
         params = self.request.query_params
-        # Uyeler hizmet disi kitaplari gormez; personel ?include_inactive=1 ile ya da aktiflestir aksiyonunda gorur.
+        # Uyeler hizmet disi kitaplari gormez; personel liste icin ?include_inactive=1 ile,
+        # detay/duzenleme/kapak/aktiflestir aksiyonlarinda ise dogrudan gorur.
         include_inactive = is_staff_user(self.request.user) and (
-            params.get("include_inactive") in ("1", "true", "True") or self.action == "aktiflestir"
+            params.get("include_inactive") in ("1", "true", "True") or self.detail
         )
         if not include_inactive:
             qs = qs.filter(is_active=True)

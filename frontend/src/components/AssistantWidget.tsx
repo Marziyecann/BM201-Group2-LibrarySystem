@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
 
 import { ErrorAlert } from "@/components/feedback";
@@ -39,22 +39,28 @@ export function AssistantChat({ compact = false, onNavigate }: { compact?: boole
   const navigate = useNavigate();
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>(INITIAL_MESSAGES);
+  const nextId = useRef(1);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
+  }, [messages.length]);
 
   const ask = useMutation({
     mutationFn: (message: string) => api<AssistantReply>("/asistan/sor/", { method: "POST", body: { message } }),
-    onSuccess: (data, sentText) => {
+    onSuccess: (data) => {
       setMessages((prev) => [
         ...prev,
-        { id: Date.now() + 1, role: "assistant", text: data.reply, data },
+        { id: nextId.current++, role: "assistant", text: data.reply, data },
       ]);
-      void sentText;
     },
   });
 
   function sendText(text: string) {
     const trimmed = text.trim();
     if (!trimmed || ask.isPending) return;
-    setMessages((prev) => [...prev, { id: Date.now(), role: "user", text: trimmed }]);
+    ask.reset();
+    setMessages((prev) => [...prev, { id: nextId.current++, role: "user", text: trimmed }]);
     setInput("");
     ask.mutate(trimmed);
   }
@@ -71,7 +77,10 @@ export function AssistantChat({ compact = false, onNavigate }: { compact?: boole
 
   return (
     <div className="grid gap-3">
-      <div className={compact ? "grid max-h-80 gap-3 overflow-y-auto pr-1" : "grid max-h-[28rem] gap-3 overflow-y-auto pr-1"}>
+      <div
+        ref={listRef}
+        className={compact ? "grid max-h-80 gap-3 overflow-y-auto pr-1" : "grid max-h-[28rem] gap-3 overflow-y-auto pr-1"}
+      >
         {messages.map((m) => (
           <div key={m.id} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
             <div

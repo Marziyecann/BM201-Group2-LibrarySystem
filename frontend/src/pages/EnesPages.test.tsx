@@ -286,4 +286,59 @@ describe("Enes modulleri arayuz testleri (KT-1..KT-6, ML-5, ML-6)", () => {
     await user.click(screen.getByRole("button", { name: "Öneri Modellerini Yeniden Eğit" }));
     expect(await screen.findByText(/Öneri modelleri yeniden eğitildi: ALS v2.*Doğrulama NDCG@10 0\.1100/i)).toBeTruthy();
   });
+
+  it("CatalogPage duzenlemede ilk 20 disindaki yazar chip ve yayinevini gorunur tutar", async () => {
+    document.cookie = "csrftoken=tok";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: URL) => {
+        if (url.pathname.endsWith("/kimlik/me/")) {
+          return jsonResp({ id: 1, username: "admin", roles: ["Admin"], member: null });
+        }
+        if (url.pathname.endsWith("/katalog/categories/")) {
+          return jsonResp([]);
+        }
+        if (url.pathname.endsWith("/katalog/authors/")) {
+          return jsonResp({ count: 1, next: null, previous: null, results: [{ id: 1, name: "Başka Yazar", book_count: 1 }] });
+        }
+        if (url.pathname.endsWith("/katalog/publishers/")) {
+          return jsonResp({ count: 1, next: null, previous: null, results: [{ id: 1, name: "Başka Yayınevi", book_count: 1 }] });
+        }
+        if (url.pathname.endsWith("/katalog/books/")) {
+          return jsonResp({
+            count: 1,
+            next: null,
+            previous: null,
+            results: [
+              {
+                id: 99,
+                title: "Dune",
+                turkish_title: "Dune",
+                isbn: "",
+                year: 1965,
+                description: "",
+                publisher: 55,
+                publisher_name: "İthaki",
+                authors: [42],
+                author_names: ["Frank Herbert"],
+                categories: [],
+                category_names: [],
+                cover_image: null,
+                is_active: true,
+                created_at: "2024-01-01T00:00:00Z",
+                available_copies: 1,
+              },
+            ],
+          });
+        }
+        return jsonResp({ count: 0, next: null, previous: null, results: [] });
+      }),
+    );
+
+    renderPage(<CatalogPage />, "/katalog");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Düzenle" }));
+    expect(await screen.findByText(/Frank Herbert ×/)).toBeTruthy();
+    expect(screen.getByRole("option", { name: "İthaki" })).toBeTruthy();
+  });
 });

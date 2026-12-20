@@ -75,6 +75,21 @@ def test_delete_deactivates_and_hides_from_members(book, client_for):
     assert staff.get(URL, {"include_inactive": 1}).data["count"] == 1
 
 
+def test_staff_can_manage_inactive_book_detail_without_query_param(book, client_for):
+    staff = client_for("Kütüphaneci")
+    member = client_for()
+    assert staff.delete(f"{URL}{book.id}/").status_code == 204
+
+    assert member.get(f"{URL}{book.id}/").status_code == 404
+    r_get = staff.get(f"{URL}{book.id}/")
+    assert r_get.status_code == 200 and r_get.data["is_active"] is False
+
+    r_patch = staff.patch(f"{URL}{book.id}/", {"title": "Nineteen Eighty-Four (Updated)"}, format="json")
+    assert r_patch.status_code == 200 and r_patch.data["title"] == "Nineteen Eighty-Four (Updated)"
+
+    assert staff.delete(f"{URL}{book.id}/cover/").status_code == 204
+
+
 def test_author_with_books_cannot_be_deleted(book, client_for):
     c = client_for("Admin")
     author = book.authors.get()
