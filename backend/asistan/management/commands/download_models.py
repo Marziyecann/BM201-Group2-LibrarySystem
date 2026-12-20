@@ -1,5 +1,6 @@
 """GitHub Releases'tan egitilmis model dosyalarini indirir (oneri raporu 6.4, 8.3)."""
 import json
+import os
 import shutil
 import urllib.error
 import urllib.request
@@ -10,6 +11,17 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 DEFAULT_REPO = "Marziyecann/BM201-Group2-LibrarySystem"
+
+
+class _NoAuthRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """GitHub ozel depo yonlendirmelerinde Authorization/Accept basliklarini kaldirir."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new_req = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new_req is not None:
+            new_req.remove_header("Authorization")
+            new_req.remove_header("Accept")
+        return new_req
 
 
 def _safe_extract_zip(zip_path: Path, dest: Path) -> None:
@@ -30,21 +42,27 @@ class Command(BaseCommand):
         parser.add_argument("--repo", default=DEFAULT_REPO)
         parser.add_argument("--tag", default="latest", help="Release etiketi (or. v1.0) veya latest")
         parser.add_argument("--dest", default=None, help="Hedef klasor (varsayilan: ml/artifacts)")
+        parser.add_argument("--token", default=os.environ.get("GITHUB_TOKEN") or "", help="Ozel depolar icin GitHub token (varsayilan: $GITHUB_TOKEN)")
 
     def handle(self, *args, **options):
         repo = options["repo"]
         tag = options["tag"]
+        token = (options["token"] or "").strip()
         dest = Path(options["dest"]) if options["dest"] else (settings.BASE_DIR.parent / "ml" / "artifacts")
         dest.mkdir(parents=True, exist_ok=True)
+        opener = urllib.request.build_opener(_NoAuthRedirectHandler)
 
         api_url = (
             f"https://api.github.com/repos/{repo}/releases/latest"
             if tag == "latest"
             else f"https://api.github.com/repos/{repo}/releases/tags/{tag}"
         )
-        req = urllib.request.Request(api_url, headers={"Accept": "application/vnd.github+json", "User-Agent": "kutuphane-app"})
+        headers = {"Accept": "application/vnd.github+json", "User-Agent": "kutuphane-app"}
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        req = urllib.request.Request(api_url, headers=headers)
         try:
-            with urllib.request.urlopen(req, timeout=20) as resp:
+            with opener.open(req, timeout=20) as resp:
                 release = json.loads(resp.read().decode("utf-8"))
         except urllib.error.URLError as exc:
             raise CommandError(f"Release bilgisi alinamadi ({api_url}): {exc}") from exc
@@ -56,12 +74,17 @@ class Command(BaseCommand):
         downloaded = []
         for asset in assets:
             name = asset["name"]
-            url = asset["browser_download_url"]
+            if token:
+                url = asset["url"]
+                dl_headers = {"Accept": "application/octet-stream", "Authorization": f"Bearer {token}", "User-Agent": "kutuphane-app"}
+            else:
+                url = asset["browser_download_url"]
+                dl_headers = {"User-Agent": "kutuphane-app"}
             target = dest / name
             self.stdout.write(f"Indiriliyor: {name}...")
-            dl_req = urllib.request.Request(url, headers={"User-Agent": "kutuphane-app"})
+            dl_req = urllib.request.Request(url, headers=dl_headers)
             try:
-                with urllib.request.urlopen(dl_req, timeout=120) as resp, target.open("wb") as out:
+                with opener.open(dl_req, timeout=120) as resp, target.open("wb") as out:
                     shutil.copyfileobj(resp, out)
             except urllib.error.URLError as exc:
                 target.unlink(missing_ok=True)
