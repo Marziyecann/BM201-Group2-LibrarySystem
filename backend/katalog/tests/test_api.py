@@ -1,12 +1,20 @@
+from datetime import timedelta
 from io import BytesIO
 
 import pytest
+from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
+from django.utils import timezone
 from PIL import Image
 from rest_framework.test import APIClient
 
+from bildirim.models import Notification
 from katalog.models import Author, Book, Category, Copy, Publisher
+from odunc import services as odunc_servis
+from odunc.models import Loan
+from rezervasyon.models import Reservation
+from uyelik.models import Member
 from yonetim.models import AuditLog
 
 pytestmark = pytest.mark.django_db
@@ -169,3 +177,75 @@ def test_cover_image_upload_and_validation(book, client_for, tmp_path):
         assert staff.delete(f"{URL}{book.id}/cover/").status_code == 204
         book.refresh_from_db()
         assert not book.cover_image
+
+
+def test_deactivate_cancels_active_reservations_without_reassigning(client_for):
+    staff = client_for("Kütüphaneci")
+    b = Book.objects.create(title="Dune")
+    copy_ready = Copy.objects.create(book=b, barcode="DN01", status=Copy.Status.AYRILDI)
+    Copy.objects.create(book=b, barcode="DN02", status=Copy.Status.ODUNCTE)
+
+    m_ready = Member.objects.create(name="Hazır Üye")
+    u_wait = User.objects.create_user("bekleyen_uye", password="x")
+    m_wait = Member.objects.create(user=u_wait, name="Bekleyen Üye")
+    m_done = Member.objects.create(name="Eski Üye")
+
+    r_ready = Reservation.objects.create(
+        book=b,
+        member=m_ready,
+        copy=copy_ready,
+        status=Reservation.Status.HAZIR,
+        pickup_deadline=timezone.now() + timedelta(days=3),
+    )
+    r_wait = Reservation.objects.create(book=b, member=m_wait, status=Reservation.Status.BEKLIYOR)
+    r_done = Reservation.objects.create(book=b, member=m_done, status=Reservation.Status.TAMAMLANDI)
+
+    resp = staff.delete(f"{URL}{b.id}/")
+    assert resp.status_code == 204
+
+    b.refresh_from_db()
+    r_ready.refresh_from_db()
+    r_wait.refresh_from_db()
+    r_done.refresh_from_db()
+    copy_ready.refresh_from_db()
+
+    assert b.is_active is False
+    assert r_ready.status == Reservation.Status.IPTAL
+    assert r_wait.status == Reservation.Status.IPTAL
+    assert r_done.status == Reservation.Status.TAMAMLANDI
+    assert copy_ready.status == Copy.Status.MUSAIT
+
+    # Bekleyen uye icin gereksiz ayirma logu veya bildirim uretilmemeli
+    assert not AuditLog.objects.filter(action="REZERVASYON_AYRILDI").exists()
+    assert not Notification.objects.filter(user=u_wait, type=Notification.Type.NUSHA_AYRILDI).exists()
+
+    book_log = AuditLog.objects.get(action="KITAP_HIZMET_DISI", entity="Book", entity_id=str(b.id))
+    assert "2 aktif rezervasyon iptal edildi" in book_log.detail
+    assert AuditLog.objects.filter(action="REZERVASYON_IPTAL", entity="Reservation").count() == 2
+
+
+def test_returned_copy_of_deactivated_book_stays_available(client_for):
+    staff = client_for("Admin")
+    b = Book.objects.create(title="Vakıf")
+    copy_loaned = Copy.objects.create(book=b, barcode="VK01", status=Copy.Status.ODUNCTE)
+    m_borrower = Member.objects.create(name="Ödünç Alan")
+    m_wait = Member.objects.create(name="Sıradaki Üye")
+    today = timezone.localdate()
+
+    loan = Loan.objects.create(
+        copy=copy_loaned,
+        member=m_borrower,
+        loan_date=today - timedelta(days=5),
+        due_date=today + timedelta(days=9),
+    )
+    r_wait = Reservation.objects.create(book=b, member=m_wait, status=Reservation.Status.BEKLIYOR)
+
+    assert staff.delete(f"{URL}{b.id}/").status_code == 204
+    r_wait.refresh_from_db()
+    assert r_wait.status == Reservation.Status.IPTAL
+
+    # Oduncteki nusha sonradan iade edilirse kimseye ayrilmadan Musait kalmali
+    odunc_servis.iade_al(loan, today=today, user=staff.user)
+    copy_loaned.refresh_from_db()
+    assert copy_loaned.status == Copy.Status.MUSAIT
+    assert not AuditLog.objects.filter(action="REZERVASYON_AYRILDI").exists()

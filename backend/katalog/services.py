@@ -28,12 +28,35 @@ def turkce_sade(text: str) -> str:
     return turkce_kucult(text).translate(_TR_FOLD)
 
 
+@transaction.atomic
 def kitap_hizmet_disi_birak(book: Book, user=None) -> Book:
-    """KT-1 / Y-2: Kitabi silmez, hizmet disi birakir ve audit log'a yazar."""
+    """KT-1 / Y-2: Kitabi silmez, hizmet disi birakir, aktif rezervasyonlari iptal eder ve audit log'a yazar.
+
+    Once BEKLIYOR, sonra HAZIR rezervasyonlar iptal edilir; boylece HAZIR iptalinde cagirilan
+    siradakine_ayir bekleyen baska uye bulamaz ve gereksiz ayirma/bildirim olusmaz.
+    """
     if book.is_active:
+        from rezervasyon import services as rezervasyon_servis
+        from rezervasyon.models import Reservation
+
         book.is_active = False
         book.save(update_fields=["is_active"])
-        audit_yaz("KITAP_HIZMET_DISI", "Book", book.pk, user=user, detail=book.title)
+
+        bekleyenler = list(
+            Reservation.objects.filter(book=book, status=Reservation.Status.BEKLIYOR).select_related("member", "book")
+        )
+        for res in bekleyenler:
+            rezervasyon_servis.iptal_et(res, user=user)
+
+        hazirlar = list(
+            Reservation.objects.filter(book=book, status=Reservation.Status.HAZIR).select_related("member", "book", "copy")
+        )
+        for res in hazirlar:
+            rezervasyon_servis.iptal_et(res, user=user)
+
+        iptal_sayisi = len(bekleyenler) + len(hazirlar)
+        ek = f" ({iptal_sayisi} aktif rezervasyon iptal edildi)" if iptal_sayisi else ""
+        audit_yaz("KITAP_HIZMET_DISI", "Book", book.pk, user=user, detail=f"{book.title}{ek}")
     return book
 
 
