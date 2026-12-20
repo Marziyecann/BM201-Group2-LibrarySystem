@@ -39,13 +39,13 @@ export function BookDetailPage() {
   const copies = useQuery({
     queryKey: ["katalog-book-copies", bookId],
     queryFn: () => api<Page<CopyItem>>("/katalog/copies/", { params: { book: bookId } }),
-    enabled: Number.isFinite(bookId),
+    enabled: Boolean(book.data),
   });
 
   const similar = useQuery({
     queryKey: ["oneri-benzer", bookId],
     queryFn: () => api<{ book: number; results: RecommendedBook[] }>(`/oneri/benzer/${bookId}/`),
-    enabled: Number.isFinite(bookId),
+    enabled: Boolean(book.data),
   });
 
   const reserve = useMutation({
@@ -125,64 +125,68 @@ export function BookDetailPage() {
         </Card>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Nüshalar</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <thead>
-              <tr>
-                <Th>Barkod</Th>
-                <Th>Durum</Th>
-                <Th>Edinme tarihi</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {copies.data?.results.map((c) => (
-                <tr key={c.id}>
-                  <Td className="font-mono">{c.barcode}</Td>
-                  <Td>
-                    <Badge tone={STATUS_TONE[c.status]}>{c.status_display}</Badge>
-                  </Td>
-                  <Td>{formatDate(c.acquired_date)}</Td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-          {copies.data && copies.data.results.length === 0 && (
-            <p className="text-sm text-muted-foreground">Bu kitap için kayıtlı nüsha bulunmuyor.</p>
-          )}
-        </CardContent>
-      </Card>
+      {book.data && (
+        <>
+          <Card>
+            <CardHeader>
+              <CardTitle>Nüshalar</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <thead>
+                  <tr>
+                    <Th>Barkod</Th>
+                    <Th>Durum</Th>
+                    <Th>Edinme tarihi</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {copies.data?.results.map((c) => (
+                    <tr key={c.id}>
+                      <Td className="font-mono">{c.barcode}</Td>
+                      <Td>
+                        <Badge tone={STATUS_TONE[c.status]}>{c.status_display}</Badge>
+                      </Td>
+                      <Td>{formatDate(c.acquired_date)}</Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+              {copies.data && copies.data.results.length === 0 && (
+                <p className="text-sm text-muted-foreground">Bu kitap için kayıtlı nüsha bulunmuyor.</p>
+              )}
+            </CardContent>
+          </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Bu kitabı alanlar şunları da aldı</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {similar.data && similar.data.results.length > 0 ? (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {similar.data.results.map((item) => (
-                <Link key={item.id} to={`/kitap/${item.id}`}>
-                  <div className="grid gap-1 rounded-md border p-3 transition-colors hover:border-primary/50">
-                    <p className="font-medium">{item.turkish_title || item.title}</p>
-                    {item.turkish_title && item.turkish_title !== item.title && (
-                      <p className="text-xs text-muted-foreground">{item.title}</p>
-                    )}
-                    <p className="text-xs text-muted-foreground">
-                      {item.author_names.join(", ") || "—"}
-                      {item.year ? ` · ${item.year}` : ""}
-                    </p>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">Henüz benzer kitap önerisi hesaplanmamış.</p>
-          )}
-        </CardContent>
-      </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Bu kitabı alanlar şunları da aldı</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {similar.data && similar.data.results.length > 0 ? (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {similar.data.results.map((item) => (
+                    <Link key={item.id} to={`/kitap/${item.id}`}>
+                      <div className="grid gap-1 rounded-md border p-3 transition-colors hover:border-primary/50">
+                        <p className="font-medium">{item.turkish_title || item.title}</p>
+                        {item.turkish_title && item.turkish_title !== item.title && (
+                          <p className="text-xs text-muted-foreground">{item.title}</p>
+                        )}
+                        <p className="text-xs text-muted-foreground">
+                          {item.author_names.join(", ") || "—"}
+                          {item.year ? ` · ${item.year}` : ""}
+                        </p>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">Henüz benzer kitap önerisi hesaplanmamış.</p>
+              )}
+            </CardContent>
+          </Card>
+        </>
+      )}
     </>
   );
 }

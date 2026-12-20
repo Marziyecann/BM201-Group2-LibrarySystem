@@ -236,3 +236,145 @@ def test_download_models_rejects_zip_slip(tmp_path):
     with pytest.raises(CommandError):
         _safe_extract_zip(bad_zip, dest)
     assert not (tmp_path / "evil.txt").exists()
+
+
+def test_download_models_redirect_strips_auth_headers():
+    import urllib.request
+    from asistan.management.commands.download_models import _NoAuthRedirectHandler
+
+    handler = _NoAuthRedirectHandler()
+    req = urllib.request.Request(
+        "https://api.github.com/repos/x/y/releases/assets/1",
+        headers={
+            "Authorization": "Bearer secret-tok",
+            "Accept": "application/octet-stream",
+            "User-Agent": "kutuphane-app",
+        },
+    )
+    redirected = handler.redirect_request(
+        req, None, 302, "Found", {}, "https://objects.githubusercontent.com/signed-url"
+    )
+    assert redirected is not None
+    assert not redirected.has_header("Authorization")
+    assert not redirected.has_header("Accept")
+    assert redirected.get_header("User-agent") == "kutuphane-app"
+
+
+def _make_fake_release_zip(path):
+    import zipfile
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("assistant_berturk/model.onnx", b"onnx-bytes")
+        zf.writestr("assistant_berturk/tokenizer.json", b"{}")
+
+
+def test_download_models_private_token_flow(tmp_path, monkeypatch):
+    import io
+    import urllib.request
+    from django.core.management import call_command
+
+    zip_src = tmp_path / "src.zip"
+    _make_fake_release_zip(zip_src)
+    zip_bytes = zip_src.read_bytes()
+    meta_bytes = b'{"active_model":"berturk_onnx"}'
+
+    release_json = json.dumps({
+        "tag_name": "v1.1",
+        "assets": [
+            {
+                "name": "assistant_berturk.zip",
+                "url": "https://api.github.com/repos/x/y/releases/assets/1",
+                "browser_download_url": "https://github.com/x/y/releases/download/v1.1/assistant_berturk.zip",
+            },
+            {
+                "name": "assistant_meta.json",
+                "url": "https://api.github.com/repos/x/y/releases/assets/2",
+                "browser_download_url": "https://github.com/x/y/releases/download/v1.1/assistant_meta.json",
+            },
+        ],
+    }).encode("utf-8")
+
+    seen = []
+
+    class _FakeResp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            self.close()
+
+    class _FakeOpener:
+        def open(self, req, timeout=0):
+            seen.append((req.full_url, dict(req.header_items())))
+            if req.full_url.endswith("/releases/latest"):
+                return _FakeResp(release_json)
+            if req.full_url.endswith("/assets/1"):
+                return _FakeResp(zip_bytes)
+            if req.full_url.endswith("/assets/2"):
+                return _FakeResp(meta_bytes)
+            raise AssertionError(f"Beklenmeyen URL: {req.full_url}")
+
+    monkeypatch.setattr(urllib.request, "build_opener", lambda *a, **kw: _FakeOpener())
+    dest = tmp_path / "dest"
+    call_command("download_models", token="tok-123", dest=str(dest))
+
+    assert seen[0][1]["Authorization"] == "Bearer tok-123"
+    assert seen[1][0].endswith("/assets/1")
+    assert seen[1][1]["Authorization"] == "Bearer tok-123"
+    assert seen[1][1]["Accept"] == "application/octet-stream"
+    assert (dest / "assistant_berturk" / "model.onnx").read_bytes() == b"onnx-bytes"
+    assert (dest / "assistant_berturk" / "tokenizer.json").read_bytes() == b"{}"
+    assert (dest / "assistant_meta.json").read_bytes() == meta_bytes
+    assert not (dest / "assistant_berturk.zip").exists()
+
+
+def test_download_models_public_flow(tmp_path, monkeypatch):
+    import io
+    import urllib.request
+    from django.core.management import call_command
+
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    meta_bytes = b'{"active_model":"tfidf"}'
+    release_json = json.dumps({
+        "tag_name": "v1.1",
+        "assets": [
+            {
+                "name": "assistant_meta.json",
+                "url": "https://api.github.com/repos/x/y/releases/assets/2",
+                "browser_download_url": "https://github.com/x/y/releases/download/v1.1/assistant_meta.json",
+            },
+        ],
+    }).encode("utf-8")
+
+    seen = []
+
+    class _FakeResp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            self.close()
+
+    class _FakeOpener:
+        def open(self, req, timeout=0):
+            seen.append((req.full_url, dict(req.header_items())))
+            if req.full_url.endswith("/releases/latest"):
+                return _FakeResp(release_json)
+            return _FakeResp(meta_bytes)
+
+    monkeypatch.setattr(urllib.request, "build_opener", lambda *a, **kw: _FakeOpener())
+    dest = tmp_path / "dest_pub"
+    call_command("download_models", dest=str(dest))
+
+    assert all("Authorization" not in headers for _url, headers in seen)
+    assert seen[1][0].endswith("/releases/download/v1.1/assistant_meta.json")
+    assert (dest / "assistant_meta.json").read_bytes() == meta_bytes
+
+
+def test_download_models_ssl_context_verifies_certs():
+    import ssl
+    from asistan.management.commands.download_models import _ssl_context
+
+    ctx = _ssl_context()
+    assert ctx.verify_mode == ssl.CERT_REQUIRED
+    assert ctx.check_hostname is True
+    assert ctx.cert_store_stats().get("x509_ca", 0) > 0

@@ -136,7 +136,7 @@ export function ModelStatusPage() {
               <CardHeader>
                 <CardTitle>Öneri Modelleri Karşılaştırması (Test Kümesi)</CardTitle>
               </CardHeader>
-              <CardContent className="grid gap-6 lg:grid-cols-2">
+              <CardContent className="grid gap-6 2xl:grid-cols-2">
                 <Table>
                   <thead>
                     <tr>
@@ -182,7 +182,7 @@ export function ModelStatusPage() {
               <CardHeader>
                 <CardTitle>Asistan Model Karşılaştırması ({assistantComparison.data.authors.join(", ")})</CardTitle>
               </CardHeader>
-              <CardContent className="grid gap-6 lg:grid-cols-2">
+              <CardContent className="grid gap-6 2xl:grid-cols-2">
                 <Table>
                   <thead>
                     <tr>
